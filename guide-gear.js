@@ -259,7 +259,7 @@
   // Only explicitly documented relic choices carry the source-route label.
   const relics = {
     poison:['剧毒熟练','提高剧毒层数上限，并随目标的剧毒层数增加剧毒伤害。'],
-    hands:['左右开弓','第三个主动技能无法发动。把恐惧领域放进可发动的两个主动位置。'],
+    hands:['左右开弓','全队成员的第三个主动技能不能发动，先学准备施放的核心主动，再学用作被动前置的第三主动。'],
     fire:['永恒狐火','延长狐火持续时间，火焰停留得越久，伤害越高。'],
     orb:['穿透法球','闪电法球穿过敌人后提高伤害，朝多排敌人释放。'],
     rage:['狂暴化','全队增加攻击力，同时降低抗性。同行辅助优先补盾和恢复。'],
@@ -271,7 +271,7 @@
   };
   const routeRelic = {
     'medusa-venom-t20':['poison',true], 'medusa-venom-baphomet':['poison',true], 'venom-mist':['poison',false],
-    'nightmare-domain':['hands',true], 'foxfire-assault':['fire',true], 'titan-orb-assault':['orb',true],
+    'nightmare-domain':['hands',true], 'frost-curse':['hands',true], 'foxfire-assault':['fire',true], 'titan-orb-assault':['orb',true],
     'cerberus-abundance-assault':['rage',true], 'pegasus-shield-assault':['shield',false],
     'hound-rush':['run',false], 'hound-frost-assault':['run',false],
     'original-feather-mine':['trap',false], 'original-statue-breaker':['gaze',false],
@@ -284,10 +284,10 @@
       '<div><small>' + label + '</small><strong>' + esc(name) + '</strong></div></div><p class="gg-holder">' +
       esc(byHero(id).name) + ' · ' + esc(trigger) + '</p><p>' + esc(effect) + '</p></li>';
   }
-  function render(route) {
+  function equipmentPage(route, member = '') {
     const owners = new Map();
     for (const id of route.team) for (const gear of goals(route,id)) if (!owners.has(gear)) owners.set(gear, id);
-    const members = route.team.map(id => {
+    const members = (member ? [member] : route.team).map(id => {
       const hero = byHero(id);
       const items = loadout(route, id);
       const original = window.DS_TARGETS[route.id]?.[id];
@@ -301,7 +301,7 @@
       const omitted = (names=[]) => names.filter(name=>!items.some(row=>row.name===name)).map(esc).join('、');
       const alternative = omitted(original?.gear);
       const historicAlternative = omitted(archive?.members[id]);
-      return '<article class="gg-member" data-gear-member="' + esc(id) + '"><header>' + header + '</header>' +
+      return '<article class="gg-member" data-gear-member="' + esc(id) + '">' + (member ? '' : '<header>' + header + '</header>') +
         '<ul class="gg-formulas">' + items.map((item,index) => recipe(item,index,owners.get(item.name),id)).join('') + '</ul>' +
         (alternative ? '<p class="gg-member-note">路线备选 · '+alternative+'</p>' : '') +
         (historicAlternative ? '<p class="gg-member-note">'+archive.version+' 原表也列有 '+historicAlternative+'，可替换上面的一个槽位。</p>' : '') +
@@ -310,24 +310,28 @@
     const [relicKey, documented] = routeRelic[route.id] || ['cycle',false];
     const [relicName, relicEffect] = relics[relicKey];
     const picks = allocations(route);
+    const tiles = picks.map((pick,index) => !member || pick.id === member ? legendTile(pick,index) : '').join('');
     const showBone = route.element.includes('黑暗') && route.team.includes('diablo');
     const showWhale = ['original-statue-breaker','tidal-relay'].includes(route.id);
     const gift = showBone ? {item:'bone',id:'diablo',god:'丽贝卡'} :
       showWhale ? {item:'whale',id:route.team.includes('kraken') ? 'kraken' : route.lead,god:'穆里尔'} : null;
-    const giftText = gift ? '<div class="gg-gift">' + art('legend-' + legends[gift.item][1] + '.png') +
+    const giftText = gift && (!member || gift.id === member) ? '<div class="gg-gift">' + art('legend-' + legends[gift.item][1] + '.png') +
       '<p><strong>' + gift.god + '的赠礼 · ' + legends[gift.item][0] + '</strong>交给' + esc(byHero(gift.id).name) +
       '时占用该角色的特殊槽。' + esc(legends[gift.item][2]) + '</p></div>' : '';
     const archive=archivedGear[route.id];
-    return '<div class="gg-page"><section><h3>五人配装</h3><p class="gg-intro">每人三个普通装备槽。每张配方用两件材料合成一件成品。标有「机制补配」的装备按本队技能与分工补足。</p>' +
+    const showRelic = !member || member === route.lead;
+    return '<div class="gg-page"><section><h3>' + (member ? '装备与合成' : '五人配装') + '</h3>' +
+      (member ? '' : '<p class="gg-intro">每人三个普通装备槽。每张配方用两件材料合成一件成品。标有「机制补配」的装备按本队技能与分工补足。</p>') +
       '<div class="gg-members">' + members + '</div></section>' +
-      '<section class="gg-artifacts"><h3>神器分配</h3><p class="gg-intro">传奇装备和魔神装备共用每人一个特殊槽。以下按路线目标技能推演，遇到适合的掉落时再分配。</p>' +
-      '<ul class="gg-legends">' + picks.map(legendTile).join('') + '</ul>' + giftText + '</section>' +
-      '<section class="gg-relic"><div><small>本局圣物 · ' + (documented ? '攻略选用' : '机制推荐') + '</small><h4>' +
-      esc(relicName) + '</h4><p>' + esc(relicEffect) + '</p></div><p class="gg-relic-slot">全队共用，最多四件。角色专属圣物由首发决定。</p></section>' +
+      '<section class="gg-artifacts"><h3>神器分配</h3><p class="gg-intro">' +
+      (tiles || giftText ? '传奇装备和魔神装备共用每人一个特殊槽。以下按路线目标技能推演，遇到适合的掉落时再分配。' : '本路线的推荐神器优先分给其他队员。') + '</p>' +
+      (tiles ? '<ul class="gg-legends">' + tiles + '</ul>' : '') + giftText + '</section>' +
+      (showRelic ? '<section class="gg-relic"><div><small>本局圣物 · ' + (documented ? '攻略选用' : '机制推荐') + '</small><h4>' +
+      esc(relicName) + '</h4><p>' + esc(relicEffect) + '</p></div><p class="gg-relic-slot">全队共用，最多四件。角色专属圣物由首发决定。</p></section>' : '') +
       '<footer class="gg-sources">' + link(sources.database,'B402 装备名称') + link(sources.gear,'Wiki 配方与装备效果 · B386') +
-      link(sources.relic,'Wiki 圣物机制') + (archive ? link(archive.url,archive.title) : '') +
-      (documented && route.sources?.[0] ? link(route.sources[0].url,'本路线圣物出处') : '') +
+      (showRelic ? link(sources.relic,'Wiki 圣物机制') : '') + (archive ? link(archive.url,archive.title) : '') +
+      (showRelic && documented && route.sources?.[0] ? link(route.sources[0].url,'本路线圣物出处') : '') +
       '</footer></div>';
   }
-  window.GuideGear = {render,loadout,goals,core:(route,id) => goals(route,id)[0] || ''};
+  window.GuideGear = {render:equipmentPage,memberEquipment:equipmentPage,loadout,goals,core:(route,id) => goals(route,id)[0] || ''};
 })();

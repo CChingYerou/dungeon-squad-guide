@@ -13,15 +13,19 @@
     ? '<img src="' + escape(src) + '" width="' + size + '" height="' + size + '" loading="lazy" decoding="async" alt="">'
     : '';
 
-  function formation(route, heroes) {
-    return '<span class="gc-formation">' + route.team.map(id => {
+  function formation(route, heroes, memberViewId) {
+    return '<div class="gc-formation" role="group" aria-label="查看队员攻略">' + route.team.map(id => {
       const lead = route.lead === id;
       const hero = heroes.get(id);
-      return '<span class="gc-member' + (lead ? ' gc-lead' : '') + '">' +
+      const label = '查看' + (hero?.name || id) + '在「' + route.name + '」的角色攻略';
+      return '<button type="button" class="gc-member' + (lead ? ' gc-lead' : '') + '"' +
+        ' data-guide-member="' + escape(id) + '" data-guide-route="' + escape(route.id) +
+        '" aria-label="' + escape(label) + '" title="' + escape(label) + '" aria-controls="gc-detail-' +
+        escape(route.id) + '" aria-pressed="' + (memberViewId === id) + '">' +
         '<span class="gc-face">' + gameArt(window.DS_ART?.[id], 48) +
         (lead ? '<span class="gc-lead-label">首发</span>' : '') + '</span>' +
-        '<span class="gc-name">' + escape(hero?.name || id) + '</span></span>';
-    }).join('') + '</span>';
+        '<span class="gc-name">' + escape(hero?.name || id) + '</span></button>';
+    }).join('') + '</div>';
   }
 
   function cue(label, value, image) {
@@ -30,7 +34,7 @@
       gameArt(image, 18) + '<b>' + escape(value) + '</b></span></span>';
   }
 
-  function card(route, heroes, open, detailHTML) {
+  function card(route, heroes, open, detailHTML, memberViewId) {
     const {skills, gear} = window.DS_RUN.goals(route, route.lead);
     const godPick = window.DS_GOD_ROUTES?.[route.id]?.picks[0];
     const blessing = window.DS_GODS?.blessings[godPick?.id];
@@ -44,21 +48,21 @@
       cue('魔神祝福', blessing?.name, window.DS_GODS?.portraits[blessing?.god]);
     const names = route.team.map(hero => heroes.get(hero)?.name || hero);
     return '<article class="gc-card gc-' + (tones[route.element] || 'other') + (open ? ' gc-open' : '') + '">' +
-      '<button type="button" class="gc-toggle" data-guide-open="' + id + '" aria-expanded="' + open +
+      '<div class="gc-summary"><button type="button" class="gc-toggle gc-identity" data-guide-open="' + id + '" aria-expanded="' + open +
       '" aria-controls="gc-detail-' + id + '" aria-label="' + (open ? '收起' : '展开') + '「' +
       escape(route.name) + '」攻略，阵容为' + escape(names.join('、')) + '">' +
-      '<span class="gc-identity"><span class="gc-element">' + escape(route.element) + '</span>' +
+      '<span class="gc-element">' + escape(route.element) + '</span>' +
       '<strong class="gc-title">' + escape(route.name) + '</strong>' +
       '<span class="gc-source"' + (origin ? ' title="' + escape(origin) + '"' : '') + '>' +
-      escape(route.version) + '</span></span>' + formation(route, heroes) +
+      escape(route.version) + '</span></button>' + formation(route, heroes, open ? memberViewId : '') +
       '<span class="gc-expand" aria-hidden="true"><span>' + (open ? '收起' : '详情') + '</span><i></i></span>' +
       (gamePlan ? '<span class="gc-plan"><small>起手</small>' + escape(gamePlan) + '</span>' : '') +
-      '<span class="gc-cues">' + routeCues + '</span></button>' +
+      '<span class="gc-cues">' + routeCues + '</span></div>' +
       '<div id="gc-detail-' + id + '" class="gc-detail"' + (open ? '' : ' hidden') + '>' +
       (open ? detailHTML : '') + '</div></article>';
   }
 
-  function render(routes, activeId, detailHTML = '', filters = {}, selectedId = '') {
+  function render(routes, activeId, detailHTML = '', filters = {}, selectedId = '', memberViewId = '') {
     const heroes = new Map(window.DS_HEROES.map(hero => [hero.id, hero]));
     const leadIds = new Set(routes.map(route => route.lead));
     const selected = routes.find(route => route.id === selectedId);
@@ -70,12 +74,12 @@
     const selectedPanel = selected ? '<section id="selected-route-panel" class="panel guide-catalog gc-selected-panel" aria-labelledby="gc-selected-heading">' +
       '<header class="gc-head"><h2 id="gc-selected-heading">已选路线</h2><button type="button" class="gc-unpin" data-guide-unpin="' +
       escape(selected.id) + '">取消选择</button></header><div class="gc-list">' +
-      card(selected, heroes, selected.id === activeId, detailHTML) + '</div></section>' : '';
+      card(selected, heroes, selected.id === activeId, detailHTML, memberViewId) + '</div></section>' : '';
     const cards = visible.map(route => {
       const open = route.id === activeId;
       const selectButton = open ? '<div class="gc-pick-bar"><button type="button" class="gc-pin" data-guide-pin="' +
         escape(route.id) + '">' + (selected ? '改选此路线' : '选定此路线') + '</button></div>' : '';
-      return card(route, heroes, open, selectButton + (open ? detailHTML : ''));
+      return card(route, heroes, open, selectButton + (open ? detailHTML : ''), memberViewId);
     }).join('');
     const empty = selected && matches(selected) ? '符合当前筛选的路线已在上方。' :
       '当前筛选没有匹配的路线。可更换首发或调整原创筛选。';

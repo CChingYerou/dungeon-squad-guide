@@ -7,7 +7,7 @@
     const routes = [...window.DS_BUILDS].sort((a, b) => Number(/B402/.test(b.version)) - Number(/B402/.test(a.version)));
     const selectionKey = 'dungeon-squad-selected-guide.v1';
     let selectedId = '';
-    let activeId = '', tab = 'overview', heroId = '', lead = '', original = false;
+    let activeId = '', tab = 'overview', heroId = '', memberView = false, lead = '', original = false;
     const visible = route => (!lead || route.lead === lead) && (!original || route.original);
     const inCatalog = route => route.id === selectedId || visible(route);
     const active = () => routes.find(r => r.id === activeId && inCatalog(r));
@@ -33,7 +33,7 @@
       render();
     });
     function clearPreview() {
-      activeId=''; tab='overview'; heroId='';
+      activeId=''; tab='overview'; heroId=''; memberView=false;
     }
     function setSelection(id) {
       const previous = selectedId;
@@ -70,12 +70,15 @@
       activeId = next?.id || '';
       tab = tabs.some(([key]) => key === params.get('tab')) ? params.get('tab') : 'overview';
       heroId = next?.team.includes(params.get('hero')) ? params.get('hero') : '';
+      memberView = !!next?.team.includes(params.get('member'));
+      if (memberView) heroId = params.get('member');
     }
     function write(push) {
       const params = new URLSearchParams();
       if (activeId) params.set('guide', activeId);
       if (activeId && tab !== 'overview') params.set('tab', tab);
-      if (activeId && heroId && heroId !== active()?.lead) params.set('hero', heroId);
+      if (activeId && memberView) params.set('member',heroId);
+      else if (activeId && heroId && heroId !== active()?.lead) params.set('hero', heroId);
       if (lead) params.set('lead', lead);
       if (original) params.set('original', '1');
       const hash = '#planner' + (params.size ? '?' + params : '');
@@ -109,18 +112,19 @@
       return '<div class="read-profile"><p class="profile-route">'+esc(route.name)+' <span>· '+esc(id===route.lead?'首发':'队友')+'</span></p><div class="profile-switch" role="group" aria-label="选择路线中的角色">'+members+'</div><div class="hero-portrait">'+portrait(id,false,true)+'<div class="portrait-caption"><span class="portrait-en">'+esc(hero.en)+'</span><h3>'+esc(hero.name)+'</h3></div></div><section class="profile-job"><h4>队内作用</h4><p>'+esc(note)+'</p></section>'+coreItems(route,id)+'</div>';
     }
     function detail(route) {
+      if (memberView) return window.GuideMember.render(route,heroId);
       const content = {overview:window.GuidePanels.overview, skills:window.GuidePanels.skills, gear:window.GuideGear.render, gods:window.GuidePanels.gods}[tab](route);
       const nav = tabs.map(([key,label]) => '<button type="button" role="tab" id="read-tab-'+key+'" data-read-tab="'+key+'" aria-controls="read-page" aria-selected="'+(key===tab)+'" tabindex="'+(key===tab?'0':'-1')+'">'+label+'</button>').join('');
       return '<div class="guide-read"><div class="read-nav"><div class="read-tabs" role="tablist" aria-label="'+esc(route.name)+'攻略分页">'+nav+'</div><button class="read-mobile-profile" type="button" data-read-profile>角色档案</button></div><div id="read-page" class="read-page" role="tabpanel" tabindex="0" aria-labelledby="read-tab-'+tab+'">'+content+'</div></div>';
     }
     function focusMemberSection() {
-      if (!heroId || tab!=='skills') return;
+      if (memberView || !heroId || tab!=='skills') return;
       const sections = document.querySelectorAll('#read-page [data-skill-hero]');
       if (sections.length) sections.forEach(el=>{el.open=el.dataset.skillHero===heroId;});
     }
     function layout() {
       const route = active();
-      return '<div class="workspace guide-workspace">' + window.GuideCatalog.render(routes, activeId, route ? detail(route) : '', {lead,original}, selectedId) +
+      return '<div class="workspace guide-workspace">' + window.GuideCatalog.render(routes, activeId, route ? detail(route) : '', {lead,original}, selectedId, memberView ? heroId : '') +
         '<aside class="panel guide-dossier" aria-label="路线角色档案">'+heading('profile','角色档案')+profile(profileRoute())+'</aside></div>';
     }
     function scrollToCard() {
@@ -135,6 +139,10 @@
     }
     function selectHero(id) {
       if (!profileRoute()?.team.includes(id)) return;
+      if (memberView && active()) {
+        openMember(activeId,id);
+        return;
+      }
       heroId = id;
       if (active()) write(false);
       const area = document.querySelector('.guide-dossier .read-profile');
@@ -159,17 +167,35 @@
       if (!active()) clearPreview();
       write(true); render();
     }
+    function openMember(routeId, id) {
+      const route = routes.find(r=>r.id===routeId && inCatalog(r));
+      if (!route?.team.includes(id) || (memberView && activeId===routeId && heroId===id)) return;
+      if (activeId!==routeId) tab='overview';
+      activeId=routeId; heroId=id; memberView=true;
+      write(true); render();
+      const portraitButton = document.querySelector('.gc-open [data-guide-member="'+CSS.escape(id)+'"]');
+      portraitButton?.focus({preventScroll:true});
+      scrollToCard();
+    }
     function click(button) {
       const d = button.dataset;
       if ('guidePin' in d) {
         if (d.guidePin===active()?.id) setSelection(d.guidePin);
       } else if ('guideUnpin' in d) {
         if (d.guideUnpin===selectedId) setSelection('');
+      } else if ('guideMember' in d) openMember(d.guideRoute,d.guideMember);
+      else if ('guideTeam' in d) {
+        memberView=false; write(true); render();
+        document.getElementById('read-tab-'+tab)?.focus();
+      } else if ('memberJump' in d) {
+        const target=document.getElementById('gm-'+d.memberJump);
+        target?.focus({preventScroll:true});
+        target?.scrollIntoView({block:'start',behavior:'instant'});
       } else if ('guideOpen' in d) {
         const route=routes.find(r=>r.id===d.guideOpen && inCatalog(r));
         if (!route) return false;
         activeId = activeId===route.id ? '' : route.id;
-        tab='overview'; heroId=''; write(true); render();
+        tab='overview'; heroId=''; memberView=false; write(true); render();
         const trigger=document.querySelector('[data-guide-open="'+CSS.escape(route.id)+'"]');
         trigger?.focus({preventScroll:true});
         if (activeId) scrollToCard();

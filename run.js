@@ -121,6 +121,10 @@
       const inferred=route.original || /推演/.test(guide.guideVersion);
       return {recommended:guide.recommended,optional:guide.optional || [],basis:inferred?'机制推荐':'攻略推荐',reason:guide.note || '',mastery:guide.mastery};
     }
+    const planned = skill.supplementTrait ? skill : window.GuidePanels?.memberSkills(route,id).find(s=>s.name===skill.name);
+    if (planned?.supplementTrait) {
+      return {recommended:[planned.supplementTrait], optional:[], basis:'机制推荐', reason:planned.supplement, mastery:planned.supplementMastery};
+    }
     const advice=window.DS_inferTraits?.({route,heroId:id,skill,run});
     if (!advice) return null;
     return {recommended:choices(advice.recommended,skill.traits,limit(skill)),optional:choices(advice.optional,skill.traits,skill.traits.length),basis:'机制推荐',reason:advice.reason,mastery:guide?.mastery};
