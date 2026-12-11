@@ -3,21 +3,70 @@
   const tabs = [
     ['overview', '总览'], ['skills', '角色技能'], ['gear', '装备与神器'], ['gods', '魔神'],
   ];
-  window.DS_guideReader = ({esc, heading, portrait, byId, showModal, modalHeader, modal, render}) => {
+  window.DS_guideReader = ({esc, heading, portrait, byId, showModal, modalHeader, modal, render, announce}) => {
     const routes = [...window.DS_BUILDS].sort((a, b) => Number(/B402/.test(b.version)) - Number(/B402/.test(a.version)));
+    const selectionKey = 'dungeon-squad-selected-guide.v1';
+    let selectedId = '';
     let activeId = '', tab = 'overview', heroId = '', lead = '', original = false;
     const visible = route => (!lead || route.lead === lead) && (!original || route.original);
-    const active = () => routes.find(r => r.id === activeId && visible(r));
-    const profileRoute = () => active() || routes.find(visible);
+    const inCatalog = route => route.id === selectedId || visible(route);
+    const active = () => routes.find(r => r.id === activeId && inCatalog(r));
+    const selected = () => routes.find(r => r.id === selectedId);
+    const profileRoute = () => active() || selected() || routes.find(visible);
     const guideURL = (route, page = 'overview', member = '') => '#planner?' + new URLSearchParams({
       guide: route.id, ...(page !== 'overview' && {tab:page}), ...(route.team.includes(member) && {hero:member})
     }).toString();
 
+    function readSelection() {
+      try {
+        const saved = localStorage.getItem(selectionKey);
+        selectedId = routes.some(r=>r.id===saved) ? saved : '';
+      } catch { /* The current tab can still keep its selection. */ }
+    }
+    readSelection();
+    window.addEventListener('storage', event => {
+      if (event.key !== selectionKey && event.key !== null) return;
+      const previous = selectedId;
+      readSelection();
+      if (previous === selectedId || !document.getElementById('route-list-panel')) return;
+      if (activeId && !active()) { clearPreview(); write(false); }
+      render();
+    });
+    function clearPreview() {
+      activeId=''; tab='overview'; heroId='';
+    }
+    function setSelection(id) {
+      const previous = selectedId;
+      selectedId = id;
+      let saved = true;
+      try {
+        if (id) localStorage.setItem(selectionKey,id);
+        else localStorage.removeItem(selectionKey);
+      } catch { saved = false; }
+      if (!id && activeId===previous) { clearPreview(); write(false); }
+      render();
+      if (id) {
+        const panel = document.getElementById('selected-route-panel');
+        panel.querySelector('[data-guide-open]')?.focus({preventScroll:true});
+        panel.scrollIntoView({block:'start',behavior:'instant'});
+      } else {
+        const list = document.getElementById('route-list-panel');
+        list.querySelector('[data-guide-lead]')?.focus({preventScroll:true});
+        list.scrollIntoView({block:'start',behavior:'instant'});
+      }
+      const name = routes.find(r=>r.id===(id || previous))?.name;
+      announce((id?'已选定「':'已取消「')+name+'」'+(saved?'':'，本次更改仅在此标签页有效'));
+    }
     function read(params) {
       const first = byId.get(params.get('lead'));
       lead = first && first.starter !== false ? first.id : '';
       original = params.get('original') === '1';
-      const next = routes.find(r => r.id === (params.get('guide') || params.get('route')) && visible(r));
+      const next = routes.find(r => r.id === (params.get('guide') || params.get('route')));
+      // A shared guide may have been pinned above a different filter in the sender's browser.
+      if (next && !inCatalog(next)) {
+        if (lead !== next.lead) lead='';
+        if (!next.original) original=false;
+      }
       activeId = next?.id || '';
       tab = tabs.some(([key]) => key === params.get('tab')) ? params.get('tab') : 'overview';
       heroId = next?.team.includes(params.get('hero')) ? params.get('hero') : '';
@@ -71,7 +120,7 @@
     }
     function layout() {
       const route = active();
-      return '<div class="workspace guide-workspace">' + window.GuideCatalog.render(routes, activeId, route ? detail(route) : '', {lead,original}) +
+      return '<div class="workspace guide-workspace">' + window.GuideCatalog.render(routes, activeId, route ? detail(route) : '', {lead,original}, selectedId) +
         '<aside class="panel guide-dossier" aria-label="路线角色档案">'+heading('profile','角色档案')+profile(profileRoute())+'</aside></div>';
     }
     function scrollToCard() {
@@ -107,13 +156,17 @@
     }
     function filter(nextLead, nextOriginal) {
       lead = nextLead; original = nextOriginal;
-      if (!active()) {activeId=''; tab='overview'; heroId='';}
+      if (!active()) clearPreview();
       write(true); render();
     }
     function click(button) {
       const d = button.dataset;
-      if ('guideOpen' in d) {
-        const route=routes.find(r=>r.id===d.guideOpen && visible(r));
+      if ('guidePin' in d) {
+        if (d.guidePin===active()?.id) setSelection(d.guidePin);
+      } else if ('guideUnpin' in d) {
+        if (d.guideUnpin===selectedId) setSelection('');
+      } else if ('guideOpen' in d) {
+        const route=routes.find(r=>r.id===d.guideOpen && inCatalog(r));
         if (!route) return false;
         activeId = activeId===route.id ? '' : route.id;
         tab='overview'; heroId=''; write(true); render();
@@ -138,6 +191,6 @@
       const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(i+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
       selectTab(tabs[next][0]);
     }
-    return {layout, read, active, profile, guideURL, scrollToCard, focusMemberSection, click, keydown, selectHero, filterLead:value=>filter(value,original)};
+    return {layout, read, active, selected, profile, guideURL, scrollToCard, focusMemberSection, click, keydown, selectHero, filterLead:value=>filter(value,original)};
   };
 })();

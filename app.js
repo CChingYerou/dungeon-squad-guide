@@ -87,7 +87,8 @@
     timer = setTimeout(() => { toast.classList.remove('is-visible'); toast.textContent = ''; }, 3000);
   }
   function intro(key, title, description, action = '') {
-    const members = (state.view === 'planner' && reader.active()?.team || state.team).filter(Boolean);
+    const guide = state.view === 'planner' && (reader.active() || reader.selected());
+    const members = (guide?.team || state.team).filter(Boolean);
     const party = state.view === 'planner' || state.view === 'run'
       ? '<div class="banner-party live-party" aria-hidden="true" data-count="'+members.length+'">'+members.map(id=>'<span data-banner-hero="'+esc(id)+'">'+portrait(id,false,true)+'</span>').join('')+'</div>'
       : document.getElementById('banner-party')?.innerHTML || '';
@@ -427,7 +428,7 @@
     toast.setAttribute('aria-live', 'polite');
     document.body.append(modal, toast);
     runViews=window.DS_runViews({state,esc,heading,sourceLinks,heroName,portrait,orderedRoutes,showModal,modalHeader,save,render,modal,announce});
-    reader=window.DS_guideReader({esc,heading,portrait,byId,showModal,modalHeader,modal,render});
+    reader=window.DS_guideReader({esc,heading,portrait,byId,showModal,modalHeader,modal,render,announce});
     document.addEventListener('change', e=>{ if (state.view==='run') runViews.change(e.target); });
     modal.addEventListener('click', e => {
       if (e.target !== modal) return;

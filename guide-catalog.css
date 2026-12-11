@@ -1,3 +1,8 @@
+.gc-sections {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
 .guide-catalog {
   container: route-library / inline-size;
   min-width: 0;
@@ -12,6 +17,21 @@
 }
 .gc-head { padding-top: 19px; justify-content: space-between; }
 .gc-head h2 { font-size: 21px; letter-spacing: .045em; }
+.gc-selected-panel { border-color: #76618b; }
+.gc-selected-panel .gc-head { padding-bottom: 14px; }
+.gc-selected-panel h2 { color: #e6cbff; }
+.gc-pick-bar { padding: 9px 14px; background: #211d28; text-align: end; }
+.gc-pin, .gc-unpin {
+  min-height: 36px;
+  border: 1px solid #66526f;
+  border-radius: 5px;
+  padding: 5px 12px;
+  font-size: 13px;
+  color: #e3d5eb;
+}
+.gc-pin { border-color: #a67fc4; background: #43314f; color: #f6e9ff; font-weight: 650; }
+.gc-pin:hover { background: #543d62; }
+.gc-unpin:hover { background: #352c3d; }
 .gc-count { color: var(--muted); font-size: 12px; }
 .gc-count b { color: #ded1ee; font: 700 14px var(--mono); }
 .gc-tools { margin-block: 12px 14px; }

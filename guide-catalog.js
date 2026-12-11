@@ -58,23 +58,35 @@
       (open ? detailHTML : '') + '</div></article>';
   }
 
-  function render(routes, activeId, detailHTML = '', filters = {}) {
+  function render(routes, activeId, detailHTML = '', filters = {}, selectedId = '') {
     const heroes = new Map(window.DS_HEROES.map(hero => [hero.id, hero]));
     const leadIds = new Set(routes.map(route => route.lead));
-    const visible = routes.filter(route => (!filters.lead || route.lead === filters.lead) &&
-      (!filters.original || route.original));
+    const selected = routes.find(route => route.id === selectedId);
+    const matches = route => (!filters.lead || route.lead === filters.lead) && (!filters.original || route.original);
+    const visible = routes.filter(route => route !== selected && matches(route));
     const options = [...heroes.values()].filter(hero => leadIds.has(hero.id)).map(hero =>
       '<option value="' + escape(hero.id) + '"' + (filters.lead === hero.id ? ' selected' : '') + '>' +
       escape(hero.name) + '</option>').join('');
-    return '<section id="route-list-panel" class="panel guide-catalog" aria-labelledby="gc-heading">' +
-      '<header class="gc-head"><h2 id="gc-heading">阵容攻略</h2>' +
+    const selectedPanel = selected ? '<section id="selected-route-panel" class="panel guide-catalog gc-selected-panel" aria-labelledby="gc-selected-heading">' +
+      '<header class="gc-head"><h2 id="gc-selected-heading">已选路线</h2><button type="button" class="gc-unpin" data-guide-unpin="' +
+      escape(selected.id) + '">取消选择</button></header><div class="gc-list">' +
+      card(selected, heroes, selected.id === activeId, detailHTML) + '</div></section>' : '';
+    const cards = visible.map(route => {
+      const open = route.id === activeId;
+      const selectButton = open ? '<div class="gc-pick-bar"><button type="button" class="gc-pin" data-guide-pin="' +
+        escape(route.id) + '">' + (selected ? '改选此路线' : '选定此路线') + '</button></div>' : '';
+      return card(route, heroes, open, selectButton + (open ? detailHTML : ''));
+    }).join('');
+    const empty = selected && matches(selected) ? '符合当前筛选的路线已在上方。' :
+      '当前筛选没有匹配的路线。可更换首发或调整原创筛选。';
+    return '<div class="gc-sections">' + selectedPanel +
+      '<section id="route-list-panel" class="panel guide-catalog" aria-labelledby="gc-heading">' +
+      '<header class="gc-head"><h2 id="gc-heading">' + (selected ? '其他路线' : '阵容攻略') + '</h2>' +
       '<span class="gc-count" aria-live="polite"><b>' + visible.length + '</b> 条路线</span></header>' +
       '<div class="gc-tools"><label>首发角色<select data-guide-lead><option value="">全部首发</option>' +
       options + '</select></label><button type="button" data-guide-original aria-pressed="' + Boolean(filters.original) +
       '">只看原创</button></div><div class="gc-list">' +
-      (visible.length ? visible.map(route => card(route, heroes, route.id === activeId, detailHTML)).join('') :
-        '<p class="gc-empty">这个首发还没有原创攻略。关闭「只看原创」可查看社区路线。</p>') +
-      '</div></section>';
+      (cards || '<p class="gc-empty">' + empty + '</p>') + '</div></section></div>';
   }
 
   window.GuideCatalog = {render};
