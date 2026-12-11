@@ -141,10 +141,11 @@
     const missing = needed.filter(m=>{ if ((held[m] || 0) < 1) return true; held[m]--; return false; });
     return {recipe,missing,worn};
   }
-  function next(route,team,run) {
+  function next(route,team,run,plan={}) {
+    const itemsFor = id => plan.gear ? plan.gear(route,id) : goals(route,id).gear.map(name=>({name}));
     const candidates=route.team.filter(id=>!team.includes(id)).map(id=>{
-      const ready=goals(route,id).gear.find(name=>craft(name,{gear:['','','']},run.bag)?.missing.length===0);
-      return {id,ready};
+      const ready=itemsFor(id).find(item=>craft(item.name,{gear:['','','']},run.bag)?.missing.length===0);
+      return {id,ready:ready?.name};
     });
     const proposed=team.filter(Boolean).length < 5 ? candidates.find(c=>c.ready) || candidates[0] : null;
     const recruit=proposed?.id;
@@ -152,14 +153,13 @@
     for (const [index,id] of route.team.entries()) {
       const member = run.members[id];
       if (!member) continue;
-      const target = goals(route,id);
       const list = catalog(id);
-      for (const [rank,name] of target.skills.entries()) {
-        const s = list.find(x=>x.name===name);
-        if (!s) continue;
+      const chosen = plan.skills ? plan.skills(route,id) : goals(route,id).skills.map(name=>list.find(s=>s.name===name)).filter(Boolean);
+      for (const [rank,s] of chosen.entries()) {
+        const name = s.name;
         const own = member.skills[name], guide = guideFor(s,route);
         const weight = rank + index;
-        if (!own && availableSkill(s,member,list)) skills.push({id,name,title:'学习'+name,detail:s.kind==='active'?'主动技能位有空位。':'被动技能位有空位。',weight});
+        if (!own && availableSkill(s,member,list)) skills.push({id,name,title:'学习'+name,detail:s.supplement || (s.kind==='active'?'主动技能位有空位。':'被动技能位有空位。'),weight});
         else if (own) {
           const advice=traitAdvice(route,id,s,run);
           let available=(advice?.recommended || []).filter(t=>!own.traits.includes(t));
@@ -169,9 +169,9 @@
           else if (s.kind==='active' && own.traits.length===3 && !own.mastery && guide?.mastery) skills.push({id,name,title:'选择'+guide.mastery,detail:name+' 已完成三次强化，可留意这个大师选项。',weight});
         }
       }
-      for (const [rank,name] of target.gear.entries()) {
-        const c = craft(name,member,run.bag);
-        if (c) gear.push({...c,id,name,weight:index+rank});
+      for (const [rank,item] of itemsFor(id).entries()) {
+        const c = craft(item.name,member,run.bag);
+        if (c) gear.push({...c,id,name:item.name,added:!!item.added,weight:index+rank});
       }
     }
     skills.sort((a,b)=>a.weight-b.weight);

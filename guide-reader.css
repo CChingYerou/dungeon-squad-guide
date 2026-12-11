@@ -1,5 +1,5 @@
 .guide-workspace { grid-template-columns: minmax(0,1fr) clamp(244px,23vw,322px); }
-.guide-dossier { align-self: start; position: sticky; top: 14px; }
+.guide-dossier { align-self: start; position: sticky; top: 14px; max-height: calc(100dvh - 28px); overflow-y: auto; scrollbar-width: thin; }
 .guide-dossier .panel-head { padding-bottom: 7px; }
 .read-profile { padding-inline: 16px; padding-bottom: 16px; }
 .profile-route { color: #d6bee7; font-size: 13px; margin: 0 0 10px; }
@@ -18,8 +18,14 @@
 .guide-core { border-top: 1px solid #443949; margin-top: 12px; padding-top: 11px; }
 .guide-core ul { display: flex; gap: 5px; flex-wrap: wrap; padding: 0; margin: 0; list-style: none; }
 .guide-core ul + h4 { margin-top: 10px; }
+.profile-version-note { font-size: 12px; line-height: 1.55; color: var(--muted); margin: 6px 0 10px; }
 .guide-core li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border: 1px solid #4b4053; border-radius: 4px; font-size: 12px; line-height: 20px; background: #29232f; }
 .guide-core img { width: 19px; height: 19px; object-fit: contain; image-rendering: pixelated; }
+.guide-core li small { color: #cab1da; font-size: 10px; line-height: 1.4; }
+.profile-gear { padding: 0; margin: 0; list-style: none; display: grid; gap: 4px; }
+.guide-core .profile-gear li { display: grid; grid-template-columns: auto 19px minmax(0,1fr) auto; column-gap: 5px; }
+.profile-slot { color: var(--muted); font-size: 10px; white-space: nowrap; }
+.profile-gear li > span:not(.profile-slot) { overflow-wrap: anywhere; }
 .guide-read { min-width: 0; overflow-wrap: anywhere; }
 .read-nav { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; padding: 4px clamp(9px,2cqi,18px) 0; border-bottom: 1px solid #514359; background: #211d28; }
 .read-tabs { display: flex; gap: clamp(5px,1.6cqi,18px); max-width: 100%; }
@@ -43,6 +49,6 @@
   .read-tabs button, .read-mobile-profile { font-size: 11px; }
 }
 @media (max-height: 640px) and (min-width: 821px) {
-  .guide-dossier { position: static; }
+  .guide-dossier { position: static; max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) { .read-page { animation: none; } }

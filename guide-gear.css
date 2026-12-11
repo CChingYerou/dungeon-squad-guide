@@ -49,6 +49,10 @@
   list-style: none;
 }
 .gg-page .gg-formulas { margin-top: 9px; }
+.gg-slot-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 3px 7px; margin-bottom: 9px; font-size: 11px; }
+.gg-slot-head b { color: #eee2f5; font-weight: 650; }
+.gg-slot-head span { color: #bcb3c8; }
+.gg-page .gg-slot-reason { margin-top: 8px; color: #c8c1cf; font-size: 12px; line-height: 1.55; }
 .gg-recipe, .gg-legend {
   min-width: 0;
   padding: 8px;

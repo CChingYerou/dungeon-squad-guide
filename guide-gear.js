@@ -10,7 +10,7 @@
     生命石:'item-lifestone.png', 黄金盾牌:'item-golden-shield.png', 魔力石:'item-mana-stone.png',
     水晶戒指:'item-crystal-ring.png', 黄金项链:'item-golden-necklace.png', 血之剑:'item-blood-sword.png',
     符文剑:'item-rune-sword.png', 双刃剑:'item-double-sword.png', 符文石板:'item-rune-slate.png',
-    水晶项链:'item-crystal-necklace.png',
+    水晶项链:'item-crystal-necklace.png', 自然之理:'item-natures-order.png',
   });
   const wiki = 'https://wikiwiki.jp/dusq/';
   const sources = {
@@ -24,26 +24,180 @@
   const link = (url, name) => '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + esc(name) + '</a>';
   const teamEffects = new Set(['水晶剑','魔法盾牌','血石项链','钢铁盾牌','生命石','古代之书','符文盾牌']);
 
-  function goals(route, id) {
-    const listed = window.DS_RUN.goals(route, id).gear;
-    if (!listed.length && route.id === 'medusa-venom-baphomet' && id === 'baphomet') return ['水晶盾牌'];
-    return listed;
+  // Historical sheets describe the same formations in their original builds.
+  // Keep existing route targets first when the site's adaptation chose other gear.
+  const historyPage = wiki + encodeURIComponent('編成例(Build369以前)');
+  const archivedGear = {
+    'black-feathers': {
+      version:'B307', url:historyPage, title:'Wiki · 聖戦用 白黒ダクぺ 00307',
+      members:{
+        'dark-pegasus':['剑术教科书','双刃剑','自然之理'], stheno:['恶魔之眼','大魔法师戒指','双刃剑'],
+        diablo:['引力之星','大魔法师戒指','魔法盾牌'], medusa:['恶魔之眼','锁链剑','自然之理'],
+        joy:['血石项链','黄金项链','自然之理'],
+      },
+    },
+    'tidal-relay': {
+      version:'B370', url:wiki+encodeURIComponent('編成'), title:'Wiki · 身体角印 クラケン 00370',
+      members:{
+        kraken:['血石盾牌','大魔法师项链','古代之书'], peace:['血石盾牌','大魔法师项链','剑术教科书'],
+        titan:['血石盾牌','大魔法师项链','剑术教科书'], jormungand:['血石盾牌','钢铁盾牌','血石项链','血之剑'],
+        hellhound:['血石盾牌','符文盾牌','血之剑','血石项链'],
+      },
+    },
+    'frost-curse': {
+      version:'B326', url:historyPage, title:'Wiki · 聖戦16種 両利きバフォ元素パ',
+      members:{
+        baphomet:['自然之理','大剑','双刃剑'], kraken:['自然之理','锁链剑','大剑'],
+        hellhound:['自然之理','符文石板','大剑'], medusa:['自然之理','血石项链'], chimera:['符文石板'],
+      },
+    },
+  };
+
+  // Conditions refer to the character's actual route targets. Each choice below
+  // is editorial, including choices that are common across several formations.
+  const supplements = {
+    cerberus:[
+      ['引力之星','炮击能吃范围威力与覆盖，手动炮击更容易打满聚集的敌人。','炮击'],
+      ['魔力石','提高范围技能的装填与充能速度，缩短炮击的火力空档。','炮击'],
+      ['剑术教科书','以地狱钢弹连续出手，为自己和队友积累威力。'],
+    ],
+    titan:[
+      ['大魔法师戒指','集中提高法强，支援落雷和连锁闪电。','落雷'],
+      ['黄金盾牌','强化自身雷属性技能，配合雷霆召唤追加的落雷。','雷霆召唤'],
+      ['剑术教科书','用连续施放的雷系技能给自己与队友增加威力。'],
+    ],
+    jormungand:[
+      ['魔力石','掠食聚怪依赖充能，范围技能的充能加速可以更早准备下一次掠食。','掠食'],
+      ['引力之星','扩大掠食与酸性地带的覆盖，让被拉入的敌群继续吃到地带减抗。','掠食'],
+      ['血石盾牌','分摊自身受到的爆发伤害，给酸性鳞片与超再生之躯争取恢复时间。','酸性鳞片'],
+      ['水晶剑','酸性地带等范围技能可转化为全队攻击与覆盖加成。','酸性地带'],
+    ],
+    diablo:[
+      ['魔力石','提高恐惧领域的充能速度，便于连续铺设这条路线的主要伤害区。','恐惧领域'],
+      ['黄金盾牌','火焰技能得到威力与持续力加成，持续压制向前推进的敌人。','火焰'],
+      ['大魔法师戒指','提高法强，强化迪亚波罗的法强系主动技能。'],
+      ['水晶盾牌','提高黑暗宝珠的暗属性威力和覆盖。','黑暗宝珠'],
+    ],
+    'dark-pegasus':[
+      ['水晶盾牌','提高漆黑之羽的暗属性威力，用于补强持续射击。'],
+      ['锁链剑','用多枚羽毛投射物反复命中同一目标，维持减抗。'],
+    ],
+    kraken:[
+      ['黄金项链','水箭连续施放时能给自己和随机队友叠行动速度，支援泰坦的输出节奏。','触手强击'],
+      ['古代之书','扩充全队弹仓，并加速克拉肯自身弹仓技能的重新装填。'],
+      ['水晶盾牌','提高水箭、海啸等冰属性技能的威力与覆盖。'],
+      ['魔法理解','水箭频繁出手，为自己和队友续盾，掩护海啸充能。'],
+    ],
+    medusa:[
+      ['水晶盾牌','强化酸属性技能的威力与覆盖，让更多目标留在猛毒雾内。','猛毒雾'],
+      ['恶魔之眼','用持续技能的加速和充能补猛毒雾的施放间隔。','猛毒雾'],
+      ['大魔法师戒指','提高法强，补猛毒雾的副输出。','猛毒雾'],
+      ['锁链剑','用初始触手箭命中目标削减全抗，配合石化期间的集火。'],
+      ['魔法盾牌','承担全队开场护盾，让控场技能有时间就绪。'],
+    ],
+    stheno:[
+      ['大魔法师戒指','提高法强，支援斯泰诺的疫病和诅咒输出。'],
+      ['水晶盾牌','增加暗属性技能的威力和覆盖，有利于向后排扩散伤害。'],
+    ],
+    chimera:[
+      ['剑术教科书','弹仓技能频繁出手，能给自己与队友持续累积威力。'],
+      ['魔法理解','施放弹仓技能时为自己与随机队友续盾。'],
+      ['锁链剑','圣剑与飞斧的投射物可以持续削减命中目标的抗性。'],
+    ],
+    hellhound:[
+      ['黄金盾牌','地狱火疾跑承担主攻，提高其火属性威力。','地狱火疾跑'],
+      ['血之剑','疾跑与火爪反复造成伤害可以累积吸血，治疗溢出时再提高威力。','地狱火疾跑'],
+      ['符文盾牌','受击时给全队暂时加抗并缩短技能剩余冷却，让猎犬兼顾保护与加速。'],
+      ['魔法盾牌','先用全队开场护盾挡住第一轮伤害，再用哭嚎接续恢复。'],
+      ['黄金项链','火爪与哭嚎施放时给自己及随机队友增加行动速度。'],
+      ['血石盾牌','把受到的爆发伤害分摊到随后数秒，给哭嚎的治疗留出时间。'],
+    ],
+    baphomet:[
+      ['水晶盾牌','提高诅咒之势等冰、暗属性技能的威力和覆盖。'],
+      ['古代之书','扩充全队弹仓，并帮助巴风特恢复自身弹仓。队友可腾出装备位继续强化猛毒雾。','死亡之镰'],
+      ['血石盾牌','分摊突发伤害，让巴风特存活并持续施加诅咒和减抗。'],
+    ],
+    beholder:[
+      ['大魔法师戒指','分解光线具有法强收益，额外法强也能通过血石戒指增加生命上限。'],
+      ['血石盾牌','配合血石戒指提高生存，分摊承伤给吸血光线留下恢复时间。','分解光线'],
+    ],
+    abundance:[
+      ['血之剑','收获之镰反复命中累积吸血，回复溢出后可以提高威力。','收获之镰'],
+      ['恶魔之眼','提高带持续时间技能的技能加速和周转，配合渴望迷雾。','渴望迷雾'],
+      ['双刃剑','同时增加攻击力、暴击率和暴击伤害，补足丰饶的物理输出。','饥饿狩猎'],
+      ['双刃剑','提高暴击率与暴击伤害，把友军物理命中触发的额外镰击转为更多伤害。','收获之镰'],
+      ['魔法理解','用贪婪之箭等技能为自己和随机队友补盾，给物理输出争取时间。'],
+      ['符文盾牌','受击时帮助全队缩短剩余冷却并暂时加抗，适合丰饶兼任防具位。'],
+      ['血石盾牌','分摊丰饶自己受到的伤害，让她在近身压力下继续出手。'],
+    ],
+    joy:[
+      ['钢铁盾牌','提高全队护盾强度，保护队友等到快乐共鸣补血。'],
+      ['黄金项链','施放技能给自己与队友叠行动速度，让回复位也能支援主攻。'],
+      ['魔法理解','快乐之手出手时能补上护盾，填补两次共鸣回复间的空档。'],
+    ],
+    brave:[
+      ['钢铁盾牌','提高全队护盾强度，配合傲慢姿态的保护与入场护盾。'],
+      ['生命石','给勇气一次复活机会，队伍累积生命层数后还能得到护盾。'],
+      ['血石盾牌','分摊自己受到的伤害，维持世界的威压的控制与减抗。'],
+    ],
+  };
+  const plans = new WeakMap();
+  function teamLoadouts(route) {
+    const archive = archivedGear[route.id];
+    const entries = new Map();
+    const reserved = new Set();
+    for (const id of route.team) {
+      const listed = window.DS_TARGETS?.[route.id]?.[id]?.gear || [];
+      const known = archive?.members[id] || [];
+      const rows = [...new Set(listed)].slice(0,3).map(name => ({
+        name, added:false, reason:'', label:known.includes(name) ? '原表 '+archive.version : '路线配装',
+      }));
+      rows.forEach(item => reserved.add(item.name));
+      entries.set(id,rows);
+    }
+    function add(rows, name, reason, label, added) {
+      if (rows.length === 3 || rows.some(row => row.name === name) || (teamEffects.has(name) && reserved.has(name))) return;
+      rows.push({name, reason, label, added});
+      reserved.add(name);
+    }
+    // Reserve documented team-wide effects first, even when the carrier is recruited last.
+    for (const id of route.team) {
+      for (const name of archive?.members[id] || []) add(entries.get(id), name, '', '原表 '+archive.version,false);
+    }
+    for (const id of route.team) {
+      const rows=entries.get(id);
+      if (rows.length===3) continue;
+      const target=new Set(window.DS_TARGETS?.[route.id]?.[id]?.skills || []);
+      for (const [name,reason,skill] of supplements[id] || []) {
+        if (!skill || target.has(skill)) add(rows,name,reason,'机制补配',true);
+      }
+      // Character-guide equipment also covers new partial lineups added to the catalog later.
+      for (const gear of byHero(id).gear) add(rows,gear.name,gear.detail.replace(/^[^。]+。/,''),'机制补配',true);
+    }
+    return entries;
   }
+  function loadout(route, id) {
+    if (!route?.team.includes(id)) return [];
+    if (!plans.has(route)) plans.set(route, teamLoadouts(route));
+    return plans.get(route).get(id);
+  }
+  const goals = (route,id) => loadout(route,id).map(item => item.name);
 
   function token(name, file, result = false) {
     return '<span class="gg-token' + (result ? ' gg-result' : '') + '">' + art(file) + '<span>' + esc(name) + '</span></span>';
   }
-  function recipe(name, teamOwner, heroId) {
+  function recipe(item, index, teamOwner, heroId) {
+    const {name,label,reason} = item;
     const parts = window.DS_RUN.recipes[name];
     if (!parts) return '';
     let aura = '';
     if (teamEffects.has(name) && teamOwner !== heroId) {
       aura = '<small class="gg-aura">与' + esc(byHero(teamOwner).name) + '的全队效果重复</small>';
     }
-    return '<li class="gg-recipe"><div class="gg-equation">' +
+    return '<li class="gg-recipe"><div class="gg-slot-head"><b>装备槽 '+(index+1)+'</b><span>'+esc(label)+'</span></div><div class="gg-equation">' +
       token(parts[0], materialArt[parts[0]]) + '<span class="gg-op">＋</span>' +
       token(parts[1], materialArt[parts[1]]) + '<span class="gg-op">→</span>' +
-      token(name, window.DS_GEAR_ART[name], true) + '</div>' + aura + '</li>';
+      token(name, window.DS_GEAR_ART[name], true) + '</div>' + (reason ? '<p class="gg-slot-reason">'+esc(reason)+'</p>' : '') + aura + '</li>';
   }
 
   // Skill-to-item matches use the listed unique effect. The suggested holder is an editorial choice.
@@ -135,17 +289,22 @@
     for (const id of route.team) for (const gear of goals(route,id)) if (!owners.has(gear)) owners.set(gear, id);
     const members = route.team.map(id => {
       const hero = byHero(id);
-      const items = goals(route, id);
-      const isFallback = !window.DS_RUN.goals(route,id).gear.length;
-      const recommendation = isFallback ? '原帖只指定替补技能。按冰、暗技能伤害配水晶盾牌。' :
-        window.DS_TARGETS[route.id]?.[id]?.reason?.split(/(?<=[。！？])/).filter(sentence =>
+      const items = loadout(route, id);
+      const original = window.DS_TARGETS[route.id]?.[id];
+      const recommendation = original?.reason?.split(/(?<=[。！？])/).filter(sentence =>
           /双戒|双水晶|先合|优先做|装备|可换大剑|换古代之书|戒指之间|最后一个槽|符文盾牌或黄金项链/.test(sentence) &&
           !sentence.includes('未列')).join('');
       const header = '<button type="button" class="gg-character" data-guide-hero="' + esc(id) + '">' +
         art(window.DS_ART[id]) + '<span><strong>' + esc(hero.name) + '</strong><small>' +
-        (isFallback ? '机制补配' : (route.lead === id ? '首发' : '队友')) + '</small></span></button>';
+        (route.lead === id ? '首发' : '队友') + '</small></span></button>';
+      const archive = archivedGear[route.id];
+      const omitted = (names=[]) => names.filter(name=>!items.some(row=>row.name===name)).map(esc).join('、');
+      const alternative = omitted(original?.gear);
+      const historicAlternative = omitted(archive?.members[id]);
       return '<article class="gg-member" data-gear-member="' + esc(id) + '"><header>' + header + '</header>' +
-        '<ul class="gg-formulas">' + items.map(n => recipe(n,owners.get(n),id)).join('') + '</ul>' +
+        '<ul class="gg-formulas">' + items.map((item,index) => recipe(item,index,owners.get(item.name),id)).join('') + '</ul>' +
+        (alternative ? '<p class="gg-member-note">路线备选 · '+alternative+'</p>' : '') +
+        (historicAlternative ? '<p class="gg-member-note">'+archive.version+' 原表也列有 '+historicAlternative+'，可替换上面的一个槽位。</p>' : '') +
         (recommendation ? '<p class="gg-member-note">' + esc(recommendation) + '</p>' : '') + '</article>';
     }).join('');
     const [relicKey, documented] = routeRelic[route.id] || ['cycle',false];
@@ -158,15 +317,17 @@
     const giftText = gift ? '<div class="gg-gift">' + art('legend-' + legends[gift.item][1] + '.png') +
       '<p><strong>' + gift.god + '的赠礼 · ' + legends[gift.item][0] + '</strong>交给' + esc(byHero(gift.id).name) +
       '时占用该角色的特殊槽。' + esc(legends[gift.item][2]) + '</p></div>' : '';
-    return '<div class="gg-page"><section><h3>五人配装</h3><p class="gg-intro">每人有三个普通装备槽。两件基础材料可合成一件成品，同名装备的全队效果只生效一次。</p>' +
+    const archive=archivedGear[route.id];
+    return '<div class="gg-page"><section><h3>五人配装</h3><p class="gg-intro">每人三个普通装备槽。每张配方用两件材料合成一件成品。标有「机制补配」的装备按本队技能与分工补足。</p>' +
       '<div class="gg-members">' + members + '</div></section>' +
       '<section class="gg-artifacts"><h3>神器分配</h3><p class="gg-intro">传奇装备和魔神装备共用每人一个特殊槽。以下按路线目标技能推演，遇到适合的掉落时再分配。</p>' +
       '<ul class="gg-legends">' + picks.map(legendTile).join('') + '</ul>' + giftText + '</section>' +
       '<section class="gg-relic"><div><small>本局圣物 · ' + (documented ? '攻略选用' : '机制推荐') + '</small><h4>' +
       esc(relicName) + '</h4><p>' + esc(relicEffect) + '</p></div><p class="gg-relic-slot">全队共用，最多四件。角色专属圣物由首发决定。</p></section>' +
       '<footer class="gg-sources">' + link(sources.database,'B402 装备名称') + link(sources.gear,'Wiki 配方与装备效果 · B386') +
-      link(sources.relic,'Wiki 圣物机制') + (documented && route.sources?.[0] ? link(route.sources[0].url,'本路线圣物出处') : '') +
+      link(sources.relic,'Wiki 圣物机制') + (archive ? link(archive.url,archive.title) : '') +
+      (documented && route.sources?.[0] ? link(route.sources[0].url,'本路线圣物出处') : '') +
       '</footer></div>';
   }
-  window.GuideGear = {render,goals,core:(route,id) => goals(route,id)[0] || ''};
+  window.GuideGear = {render,loadout,goals,core:(route,id) => goals(route,id)[0] || ''};
 })();

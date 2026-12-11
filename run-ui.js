@@ -13,7 +13,7 @@
     function panel() {
       const {hits,route} = context();
       if (!route) return '<section class="panel">'+heading('route','本局下一步')+'<p class="run-empty">选择首发后即可比较路线。</p></section>';
-      const n = R.next(route,state.team,state.run);
+      const n = R.next(route,state.team,state.run,{gear:window.GuideGear.loadout,skills:window.GuidePanels.memberSkills});
       const action = (id,label) => id ? btn('data-record="'+esc(id)+'"',label) : '';
       const card = (label,title,detail,button) => '<article class="decision"><small>'+label+'</small><h3>'+esc(title)+'</h3><p>'+esc(detail)+'</p>'+button+'</article>';
       const skills = n.skill, gear = n.gear;
@@ -21,7 +21,7 @@
         '<div class="run-origin"><span>'+esc(route.version)+'</span><div class="source-links">'+sourceLinks(route.sources)+'</div></div>'+
         '<div class="decisions">'+card('招募',n.recruit ? heroName(n.recruit) : '五个位置已满',n.recruit ? (n.recruitGear?'现有材料可为这位队友合成'+n.recruitGear+'。':'')+(route.notes?.[n.recruit] || '当前路线尚缺这位队友。') : '继续培养已在场的队员。',n.recruit ? btn('data-add="'+esc(n.recruit)+'"','已招募，加入队伍') : '')+
         card('技能',skills ? heroName(skills.id)+' · '+skills.title : '路线目标已记录或受技能位限制',skills ? skills.detail : '可在队员记录里核对已选技能和强化。',action(skills?.id || state.team[0],'记录技能'))+
-        card('合成',gear ? heroName(gear.id)+' · '+gear.name : '暂无可合成的路线目标',gear ? gear.recipe.join(' ＋ ')+'。'+(gear.worn ? '沿用已装备的'+gear.worn+'。' : '')+(gear.missing.length ? '还缺 '+gear.missing.join('、')+'。' : '材料已齐。') : '可核对装备槽，或切换备选路线。',action(gear?.id || state.team[0],'记录装备'))+
+        card('合成',gear ? heroName(gear.id)+' · '+gear.name : '暂无可合成的路线目标',gear ? (gear.added?'机制补配 · ':'')+gear.recipe.join(' ＋ ')+'。'+(gear.worn ? '沿用已装备的'+gear.worn+'。' : '')+(gear.missing.length ? '还缺 '+gear.missing.join('、')+'。' : '材料已齐。') : '可核对装备槽，或切换备选路线。',action(gear?.id || state.team[0],'记录装备'))+
         '</div>'+gods.quick(route)+'<div class="member-records"><strong>队员记录</strong>'+state.team.filter(Boolean).map(id=>'<button type="button" class="route-member" data-record="'+esc(id)+'">'+portrait(id,true)+esc(heroName(id))+'</button>').join('')+'</div></div></section>';
     }
     function summonPanel() {

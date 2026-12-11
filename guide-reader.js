@@ -33,16 +33,23 @@
       if (hash !== location.hash) history[push ? 'pushState' : 'replaceState'](null, '', hash);
     }
     function coreItems(route, id) {
-      const goals = window.DS_RUN.goals(route,id);
-      const skills = window.DS_RUN.catalog(id);
-      const item = (name, image) => '<li>' + (image ? '<img src="'+esc(image)+'" alt="">' : '') + esc(name) + '</li>';
-      const skillArt = window.DS_SKILL_ART || {};
-      const skillRows = goals.skills.filter(name => skills.some(s => s.name === name)).slice(0, 2).map(name => {
-        const path = Object.keys(skillArt).find(key => key.split(' → ')[0] === name);
-        return item(name, skillArt[path]);
-      });
-      const gearRows = window.GuideGear.goals(route,id).slice(0, 2).map(name => item(name, window.DS_GEAR_ART?.[name]));
-      return '<div class="guide-core"><h4>核心技能</h4><ul>' + skillRows.join('') + '</ul><h4>核心装备'+(!goals.gear.length?' · 机制建议':'')+'</h4><ul>' + gearRows.join('') + '</ul></div>';
+      const skills = window.GuidePanels.memberSkills(route,id);
+      const image = file => file ? '<img src="'+esc(file)+'" alt="">' : '';
+      const skillGroup = (kind, title) => {
+        const rows = skills.filter(skill => skill.kind === kind).map(skill => {
+          const tag = skill.initial ? '初始' : skill.supplement ? '机制补选' : skill.referenceVersion ? '原表 '+skill.referenceVersion : '';
+          return '<li'+(skill.supplement?' title="'+esc(skill.supplement)+'"':'')+'>'+image(window.GuidePanels.skillIcon(skill.name))+
+            '<span>'+esc(skill.name)+'</span>'+(tag ? '<small>'+tag+'</small>' : '')+'</li>';
+        });
+        return '<h4>'+title+'</h4><ul class="profile-skills" data-profile-skills="'+kind+'">'+rows.join('')+'</ul>';
+      };
+      const gear = window.GuideGear.loadout(route,id).map(({name,added,reason,label}, index) =>
+        '<li'+(reason?' title="'+esc(reason)+'"':'')+'><span class="profile-slot">槽 '+(index+1)+'</span>'+
+        image(window.DS_GEAR_ART[name])+'<span>'+esc(name)+'</span><small>'+esc(label || (added?'机制补配':'路线配装'))+'</small></li>');
+      const versionNote=window.GuidePanels.archiveNote(route,id);
+      return '<section class="guide-core">'+skillGroup('active','推荐主动技能')+skillGroup('passive','推荐被动技能')+
+        (versionNote ? '<p class="profile-version-note">'+esc(versionNote)+'</p>' : '')+
+        '<h4>推荐装备</h4><ol class="profile-gear">'+gear.join('')+'</ol></section>';
     }
     function profile(route, selected = heroId, interactive = true) {
       if (!route) return '<p class="run-empty">选择有攻略的首发即可查看队员。</p>';

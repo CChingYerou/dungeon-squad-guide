@@ -52,6 +52,68 @@
     '歼灭闪光': ['漆黑光棱','光线附加暗伤并降低暗抗。若有漆黑之羽或暗黑飞斧持续命中，队友也能受益。']
   };
 
+  // Some source builds specify the active kit only. These picks use its actual prerequisites.
+  const passiveSupplements = {
+    brave: [
+      ['世界主宰','配合世界的威压，可用减速强化拖慢敌人，给主攻争取输出时间。'],
+      ['勇气与傲慢','配合傲慢姿态，可选强化勇气层数带来的屏障收益，保护队友。'],
+    ],
+    kraken: [
+      ['触手之种','队友造成物伤时有机会触发触手强击。雷队可接闪电强击，增加落雷的触发机会。'],
+      ['强化触手','本路线把触手之江升为火焰之江，可用被动强化触手伤害。'],
+    ],
+    medusa: [
+      ['石像狩猎','石之诅咒制造石化，使全队能利用敌人无法行动的时段增伤。'],
+      ['堕落之血','提高猛毒的叠层上限并加快伤害结算，方便在目标被控时持续施毒。'],
+    ],
+    hellhound: [['群体狩猎','猎犬的哭嚎解锁此被动。配合队员集火，能提高行动速度，也可选触发时减全抗。']],
+    joy: [['欢乐之主','本路线用色欲之息接浴火高潮。强化色欲之息的伤害结算，可增加这条火伤支线的输出。']],
+  };
+  // Only missing picks from the matching Wiki example. Site variants keep their existing slots.
+  const archiveSkills = {
+    'black-feathers': {
+      version:'B307',
+      masteries:'深渊之羽 极寒之雪 落雷之羽 灵魂抽取 黑色电流 三眼乌鸦 硫磺云 噩梦 极寒黑暗 黑色触手 黑色石像 高潮粉末 连锁快乐 幻象 屈服高潮'.split(' '),
+      members:{
+        'dark-pegasus':'黑之障 羽毛显现',
+        stheno:'破灭乌鸦群 瘟疫术师 破灭征兆 慢性死亡',
+        diablo:'恐惧领域 恐怖扩散',
+        medusa:'堕落之血 曾神圣的存在',
+        joy:'生气榨取 受控高潮 快乐使者',
+      },
+      notes:{
+        'dark-pegasus':'B307 原表的第三被动是轻型羽毛。本路线保留千羽，可用轻型羽毛替换这个位置。',
+        diablo:'B307 原表有支配。按 B402 前置，须先以末日替换一个非初始主动，才能学支配。',
+        medusa:'B307 原表用石之诅咒。本路线同一主动位用石化魔眼，两者都能解锁石像狩猎。',
+      },
+    },
+    'tidal-relay': {
+      version:'B370',
+      masteries:'水爆弹 嗜血宝珠 再生波浪 流星雨 虚无长河 银河磁场 天空之怒 红色闪电 沼泽地带 吮吸之鳞 疮口之舔 火花庆典'.split(' '),
+      members:{
+        kraken:'波涛宝珠 激流 死亡之柱',
+        peace:'破灭引渡者 黑洞',
+        titan:'闪电剑 闪电线',
+        jormungand:'过度成长',
+        hellhound:'火花洗礼 地狱猎人 火山之心',
+      },
+    },
+    'frost-curse': {
+      version:'B326',
+      masteries:'凝结之手 连锁驱逐 饥饿灵感 水之楔 波涛之歌 血色眼珠 灵魂钩锁'.split(' '),
+      members:{
+        baphomet:'苦痛的诅咒',
+        kraken:'海啸 激流 大海之主',
+        hellhound:'火花洗礼 火山之心 群体狩猎',
+        medusa:'诅咒之眼 曾神圣的存在',
+      },
+      notes:{
+        hellhound:'B326 原表在地狱猎人的位置选熔岩之爪，哭嚎走狂乱呼唤。本路线保留地狱猎人，并以疮口之舔补治疗。',
+      },
+    },
+  };
+  const archiveNote = (route,id) => archiveSkills[route.id]?.notes?.[id];
+  const archivedMastery = (route,skill) => skill.masteries?.find(name => archiveSkills[route.id]?.masteries.includes(name));
   function memberSkills(route, id) {
     const catalog = R.catalog(id);
     const target = R.goals(route, id).skills.map(name => catalog.find(s => s.name === name)).filter(Boolean);
@@ -59,9 +121,22 @@
     if (!target.length) {
       const general = heroes.get(id).skills.map(s => s.name.split(' → ')[0]);
       const other = general.map(name => catalog.find(s => s.name === name)).filter(s => s && !s.initial);
-      return [initial, ...other.slice(0,2)].filter(Boolean);
+      target.push(...other.slice(0,2).map(skill => ({...skill, supplement:'角色图鉴中的通用过渡选项。'})));
     }
     if (initial && !target.includes(initial)) target.push(initial);
+    const archive = archiveSkills[route.id];
+    for (const name of archive?.members[id]?.split(' ') || []) {
+      const skill = catalog.find(s => s.name === name);
+      if (skill && !target.includes(skill)) target.push({...skill, referenceVersion:archive.version});
+    }
+    if (!target.some(s => s.kind === 'passive')) {
+      for (const [name, reason] of passiveSupplements[id] || []) {
+        const skill = catalog.find(s => s.name === name);
+        if (skill && (!skill.requires?.length || skill.requires.some(required => target.some(s=>s.name===required)))) {
+          target.push({...skill, supplement:reason});
+        }
+      }
+    }
     return target;
   }
 
@@ -76,9 +151,9 @@
       const skills = {};
       for (const skill of memberSkills(route, id)) {
         const named = skill.masteries?.length ? statedMasteries(route, id, skill) : [];
-        skills[skill.name] = {traits:[], mastery:R.guideFor(skill,route)?.mastery || (named.length === 1 ? named[0] : '')};
+        skills[skill.name] = {traits:[], mastery:R.guideFor(skill,route)?.mastery || (named.length === 1 ? named[0] : archivedMastery(route,skill) || '')};
       }
-      members[id] = {skills, gear:R.goals(route,id).gear};
+      members[id] = {skills, gear:window.GuideGear.goals(route,id)};
     }
     return {members, blessings:[]};
   }
@@ -110,6 +185,8 @@
       const sentence = text.flatMap(t => t.split(/[。；]/)).find(s => mentioned.some(m => s.includes(m)));
       return {name:mentioned.join(' / '), label:mentioned.length === 1?'路线建议':'按需选择', reason:sentence, source:guide?.source || route.sources[0]};
     }
+    const recorded = archivedMastery(route,skill);
+    if (recorded) return {name:recorded,label:'原表 '+archiveSkills[route.id].version,source:route.sources[0]};
     const note = branchNotes[skill.name];
     if (note && skill.masteries.includes(note[0])) {
       return {name:note[0], label:'机制推荐', reason:note[1], source:heroes.get(id).sources[0]};
@@ -128,7 +205,9 @@
     const prerequisite = skill.requires?.length ? '<p class="gp-prereq">前置任选其一 · '+escape(skill.requires.join(' / '))+'</p>' : '';
     const provenance = guide?.guideVersion || (route.version+' · B402 强化表');
     return '<article class="gp-skill"><div class="gp-skill-title">'+image(skillIcons.get(skill.name),'gp-icon')+
-      '<h5>'+escape(skill.name)+'</h5><small>'+ (skill.initial ? '初始' : skill.kind === 'active' ? '主动' : '被动')+'</small></div>'+
+      '<h5>'+escape(skill.name)+'</h5><small>'+ (skill.initial ? '初始主动' : skill.kind === 'active' ? '主动' : '被动')+'</small></div>'+
+      (skill.supplement ? '<p class="gp-prereq"><strong>机制补选</strong> · '+escape(skill.supplement)+'</p>' : '')+
+      (skill.referenceVersion ? '<p class="gp-prereq">原表选用 · '+escape(skill.referenceVersion)+'</p>' : '')+
       prerequisite+'<div class="gp-choice-title">'+escape(advice?.basis || '强化')+'</div>'+
       (marked || alternatives ? '<ul class="gp-choices">'+marked+alternatives+'</ul>' :
         '<p>'+ (skill.kind === 'passive' ? '从三条副属性中选一条。' : '三次强化可按局势选取。')+'</p>')+
@@ -136,7 +215,7 @@
         (master.reason?'<p>'+escape(master.reason)+'</p>':'')+'</div>' : '')+
       '<details class="gp-proof"><summary>强化说明与出处</summary>'+
         (advice?.reason ? '<p>'+escape(advice.reason)+'</p>' : '')+
-        '<small>'+escape(provenance)+'</small>'+references([skill.source,guide?.source,master?.source])+'</details></article>';
+        '<small>'+escape(provenance)+'</small>'+references([skill.source,guide?.source,master?.source,skill.referenceVersion && route.sources[0]])+'</details></article>';
   }
 
   function skills(route) {
@@ -152,6 +231,7 @@
         '<summary>'+image(window.DS_ART[id],'gp-face')+'<span class="gp-member-label"><strong>'+escape(name)+'</strong>'+
         '<small>'+escape(caption)+'</small></span><span class="gp-expander" aria-hidden="true"></span></summary>'+
         '<div class="gp-member-body"><p class="gp-member-role">'+escape(role)+'</p>'+
+        (archiveNote(route,id)?'<p class="gp-caption">'+escape(archiveNote(route,id))+'</p>':'')+
         (core.length ? '' : '<p class="gp-caption">此位置可灵活调整。下列技能取自角色图鉴，供挑选初始技和过渡技能时对照。</p>')+
         '<div class="gp-skills-grid">'+chosen.map(skill => skillTile(route,id,skill,team)).join('')+'</div></div></details>';
     });
@@ -182,5 +262,5 @@
     return '<div class="gp gp-gods"><div class="gp-section-title"><h3>祝福优先级</h3></div><div class="gp-god-grid">'+cards.join('')+'</div></div>';
   }
 
-  window.GuidePanels = {overview, skills, gods};
+  window.GuidePanels = {overview, skills, gods, memberSkills, archiveNote, skillIcon:name => skillIcons.get(name)};
 })();
