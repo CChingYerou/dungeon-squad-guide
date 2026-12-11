@@ -8,6 +8,7 @@
       const hits = orderedRoutes().filter(h=>h.route.lead===state.team[0]);
       return {hits,route:(hits.find(h=>h.route.id===state.run.plan) || hits[0])?.route};
     };
+    const gods=window.DS_godViews({state,esc,heading,sourceLinks,heroName,context,render,save,showModal,modalHeader,announce});
     let editing = null;
     function panel() {
       const {hits,route} = context();
@@ -21,7 +22,7 @@
         '<div class="decisions">'+card('招募',n.recruit ? heroName(n.recruit) : '五个位置已满',n.recruit ? (n.recruitGear?'现有材料可为这位队友合成'+n.recruitGear+'。':'')+(route.notes?.[n.recruit] || '当前路线尚缺这位队友。') : '继续培养已在场的队员。',n.recruit ? btn('data-add="'+esc(n.recruit)+'"','已招募，加入队伍') : '')+
         card('技能',skills ? heroName(skills.id)+' · '+skills.title : '路线目标已记录或受技能位限制',skills ? skills.detail : '可在队员记录里核对已选技能和强化。',action(skills?.id || state.team[0],'记录技能'))+
         card('合成',gear ? heroName(gear.id)+' · '+gear.name : '暂无可合成的路线目标',gear ? gear.recipe.join(' ＋ ')+'。'+(gear.worn ? '沿用已装备的'+gear.worn+'。' : '')+(gear.missing.length ? '还缺 '+gear.missing.join('、')+'。' : '材料已齐。') : '可核对装备槽，或切换备选路线。',action(gear?.id || state.team[0],'记录装备'))+
-        '</div><div class="member-records"><strong>队员记录</strong>'+state.team.filter(Boolean).map(id=>'<button type="button" class="route-member" data-record="'+esc(id)+'">'+portrait(id,true)+esc(heroName(id))+'</button>').join('')+'</div></div></section>';
+        '</div>'+gods.quick(route)+'<div class="member-records"><strong>队员记录</strong>'+state.team.filter(Boolean).map(id=>'<button type="button" class="route-member" data-record="'+esc(id)+'">'+portrait(id,true)+esc(heroName(id))+'</button>').join('')+'</div></div></section>';
     }
     function summonPanel() {
       const all = window.DS_SUMMONS || [], rules = window.DS_SUMMON_RULES;
@@ -58,11 +59,18 @@
       if (!targets?.length) return '';
       return '<div class="guide-example target-summary"><strong>'+esc(route.name)+' · '+(tab==='gear'?'目标装备':'目标技能')+'</strong><p>'+esc(targets.join('、'))+'</p><small>'+esc(route.version)+'</small><div class="source-links">'+sourceLinks(route.sources)+'</div></div>';
     }
+    function traitMark(trait,advice) {
+      const preferred=advice?.recommended.includes(trait), optional=advice?.optional?.includes(trait);
+      if (!preferred && !optional) return '';
+      return '<span class="trait-badge '+(preferred?'preferred':'optional')+'"><span aria-hidden="true">'+(preferred?'★':'☆')+'</span> '+esc(preferred?advice.basis:'备选')+'</span>';
+    }
     function traits(id,route) {
       return '<p class="run-hint">主动技从五条强化中选三条，再选大师。被动技从三条中选一条。实战示例记录最终选择。</p>'+R.catalog(id).map(s=>{
         const own=state.run.members[id]?.skills[s.name], guide=R.guideFor(s,route);
         const guides=[...(s.guides || [])].sort((a,b)=>Number(b===guide)-Number(a===guide));
-        return '<details class="run-fold trait-card"><summary>'+esc(s.name)+' <small>'+ (s.kind==='active'?'主动':'被动')+' · '+(own ? own.traits.length+'/'+R.limit(s) : s.traits.length+' 个候选')+'</small></summary><ul>'+s.traits.map(t=>'<li>'+esc(t)+(own?.traits.includes(t)?' ✓':'')+'</li>').join('')+'</ul>'+
+        const advice=R.traitAdvice(route,id,s,state.run);
+        return '<details class="run-fold trait-card"><summary>'+esc(s.name)+' <small>'+ (s.kind==='active'?'主动':'被动')+' · '+(own ? own.traits.length+'/'+R.limit(s) : s.traits.length+' 个候选')+'</small></summary><ul>'+s.traits.map(t=>'<li>'+traitMark(t,advice)+esc(t)+(own?.traits.includes(t)?' ✓ 已选':'')+'</li>').join('')+'</ul>'+
+          (advice?.basis==='机制推荐' && advice.reason?'<p class="run-hint">'+esc(advice.reason)+'</p>':'')+
           (s.masteries?.length?'<p class="run-hint">大师 · '+esc(s.masteries.join(' / '))+'</p>':'')+
           (guides.length?guides.map(g=>guideText(g,g===guide)).join(''):'<p class="run-hint">尚无已核实的路线强化组合。</p>')+'<div class="source-links">'+sourceLinks([s.source])+'</div></details>';
       }).join('');
@@ -76,15 +84,21 @@
         const canLearn=R.availableSkill(s,data,list), required=s.requires?.length ? ' · 前置任一：'+s.requires.join(' / ') : '';
         let fields='';
         if (own) {
-          fields='<div class="trait-choices">'+s.traits.map(t=>'<label><input type="checkbox" data-trait="'+esc(t)+'" data-skill="'+esc(s.name)+'"'+(own.traits.includes(t)?' checked':own.traits.length>=max?' disabled':'')+'><span>'+esc(t)+'</span></label>').join('')+'</div>'+
-            (guide?guideText(guide):'')+(s.masteries?.length ? '<label class="run-label">大师<select data-mastery="'+esc(s.name)+'"'+(own.traits.length<3?' disabled':'')+'>'+option('','尚未选择',own.mastery)+s.masteries.map(x=>option(x,x,own.mastery)).join('')+'</select></label>':'');
+          const advice=R.traitAdvice(route,id,s,state.run);
+          const rows=s.traits.map(t=>{
+            const chosen=own.traits.includes(t), mark=traitMark(t,advice);
+            return '<label class="trait-row'+(advice?.recommended.includes(t)?' suggested':'')+'"><input type="checkbox" data-trait="'+esc(t)+'" data-skill="'+esc(s.name)+'"'+(chosen?' checked':own.traits.length>=max?' disabled':'')+'><span class="trait-text">'+esc(t)+'</span>'+mark+(chosen?'<small class="trait-owned">已选</small>':'')+'</label>';
+          });
+          fields='<div class="trait-choices">'+rows.join('')+'</div>'+
+            (advice?.reason && (!guide || guide.note!==advice.reason)?'<p class="trait-reason">'+esc(advice.reason)+'</p>':'')+
+            (guide?guideText(guide):'')+(s.masteries?.length ? '<label class="run-label">大师<select data-mastery="'+esc(s.name)+'"'+(own.traits.length<3?' disabled':'')+'>'+option('','尚未选择',own.mastery)+s.masteries.map(x=>option(x,x+(guide?.mastery===x?'　★ 路线推荐':''),own.mastery)).join('')+'</select></label>':'');
         }
-        return '<div class="skill-record"><label class="learn-skill"><input type="checkbox" data-learn="'+esc(s.name)+'"'+(own?' checked':'')+(s.initial || (!own && !canLearn)?' disabled':'')+'><b>'+esc(s.name)+'</b><small>'+(s.initial?'初始 · ':'')+(s.kind==='active'?'主动':'被动')+esc(required)+'</small></label>'+fields+'</div>';
+        return '<div class="skill-record"><label class="learn-skill"><input type="checkbox" data-learn="'+esc(s.name)+'"'+(own?' checked':'')+(s.initial || (!own && !canLearn)?' disabled':'')+'><b>'+esc(s.name)+'</b><small>'+(s.initial?'初始 · ':'')+(s.kind==='active'?'主动':'被动')+esc(required)+'</small>'+(own?'<small class="trait-tally">'+own.traits.length+' / '+max+(own.traits.length===max?' 已选满':' 已选')+'</small>':'')+'</label>'+fields+'</div>';
       };
       const aliases={'生命石':'生命之石','自然之理':'自然的规律','魔力石':'魔力之石','血之剑':'血剑','剑术教科书':'剑术教本','魔法理解':'魔法的理解','引力之星':'引力子之星','符文盾牌':'符文纹路盾牌','黄金盾牌':'黄金盾'};
       const gearOptions = (items,current)=>items.map(x=>option(x,aliases[x]?x+' / '+aliases[x]:x,current)).join('');
       const gearFields=data.gear.map((value,i)=>'<label class="run-label">装备 '+(i+1)+'<select data-gear="'+i+'">'+option('','空位',value)+'<optgroup label="基础材料">'+gearOptions(R.materials,value)+'</optgroup><optgroup label="合成装备">'+gearOptions(Object.keys(R.recipes),value)+'</optgroup></select></label>').join('');
-      const body=modalHeader(esc(heroName(id))+' · 本局记录')+'<p class="run-hint">勾选已经获得的技能及强化。更改会立即保存到本局。</p><div class="record-equipment">'+gearFields+'<label class="run-label">特殊装备<input data-special maxlength="60" value="'+esc(data.special)+'" placeholder="填写装备名"></label></div><div class="skill-records">'+list.map(perSkill).join('')+'</div>';
+      const body=modalHeader(esc(heroName(id))+' · 本局记录')+'<p class="run-hint">'+(route?'当前路线「'+esc(route.name)+'」。':'')+'★ 表示推荐，☆ 表示备选。勾选本局实际获得的强化即可保存。</p><div class="record-equipment">'+gearFields+'<label class="run-label">特殊装备<input data-special maxlength="60" value="'+esc(data.special)+'" placeholder="填写装备名"></label></div><div class="skill-records">'+list.map(perSkill).join('')+'</div>';
       showModal(body,'[data-close]');
     }
     function bag() {
@@ -92,6 +106,7 @@
       showModal(modalHeader('本局剩余材料')+'<p class="run-hint">填写尚可分配的材料数量。队员身上的基础装备请填在该队员的装备槽。</p><div class="bag-grid">'+R.materials.map(m=>'<label class="run-label">'+esc(m)+'<input type="number" min="0" max="99" data-material="'+esc(m)+'" value="'+state.run.bag[m]+'"></label>').join('')+'</div>','[data-close]');
     }
     function change(el) {
+      if (gods.change(el)) return;
       const d=el.dataset, member=state.run.members[editing];
       if ('plan' in d) {state.run.plan=el.value;state.route=el.value || null;state.detailRoute=null;}
       else if ('summonSlot' in d) {
@@ -119,14 +134,16 @@
       state.run=R.normalize(state.run,state.team);
       save(); render();
       if ('material' in d) el.value=state.run.bag[d.material];
-      if (modal.open && ('learn' in d || 'trait' in d)) {
+      if (modal.open && ('learn' in d || 'trait' in d || 'gear' in d || 'mastery' in d)) {
         const scroll=modal.scrollTop;
+        const key=['learn','trait','gear','mastery'].find(k=>k in d);
         record(editing);
-        const focus=[...modal.querySelectorAll('input')].find(x=>'learn' in d ? x.dataset.learn===d.learn : x.dataset.skill===d.skill && x.dataset.trait===d.trait);
+        const focus=[...modal.querySelectorAll('input,select')].find(x=>key && x.dataset[key]===d[key] && (key!=='trait' || x.dataset.skill===d.skill));
         focus?.focus({preventScroll:true});modal.scrollTop=scroll;
       }
     }
     function click(d) {
+      if (gods.click(d)) return true;
       if ('record' in d) record(d.record);
       else if ('bag' in d) bag();
       else if ('summon' in d) {
@@ -139,6 +156,6 @@
       } else return false;
       return true;
     }
-    return {panel,summonPanel,traits,routeTargets,record,context,change,click};
+    return {panel,summonPanel,gods,traits,routeTargets,record,context,change,click};
   };
 })();

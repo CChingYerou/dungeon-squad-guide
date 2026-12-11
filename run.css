@@ -43,6 +43,50 @@
 .learn-skill small { font-size:12px; color:#baabc7; }
 .trait-choices { padding:6px 0 8px 19px; display:grid; gap:3px; font-size:13px; color:#d6cddb; }
 .skill-record input { accent-color:#b898d5; }
+.originals-link { margin-right:6px; }
+.original-intro { margin:0 20px 12px; color:#c9bed3; font-size:13px; }
+.original-preview { margin:9px 0; }
+.god-panel,.routes-panel { scroll-margin-top:85px; }
+.god-toolbar,.blessing-heading,.blessing-quick,.blessing-foot,.god-held { display:flex; align-items:center; gap:10px; }
+.god-toolbar,.blessing-foot { justify-content:space-between; }
+.god-toolbar h3,.blessing-heading h3 { font-size:18px; line-height:1.35; }
+.god-toolbar .run-label { min-width:8em; }
+.god-face { width:42px; height:44px; flex:none; object-fit:contain; image-rendering:pixelated; }
+.blessing-quick { width:100%; padding:8px 12px; border:1px solid #6b5449; border-radius:7px; background:#312823; color:#edddc4; text-align:left; }
+.blessing-quick:hover { border-color:#b58e68; background:#392c27; }
+.blessing-quick span:first-of-type { display:grid; gap:2px; }
+.blessing-quick small,.blessing-heading small,.god-held small,.blessing-source small,.blessing-foot>span { font-size:12px; color:#c8b9c9; }
+.blessing-quick-link { margin-left:auto; font-size:13px; }
+.blessing-pick { display:grid; gap:7px; border:1px solid #4d4355; padding:13px 15px; border-radius:7px; background:#24212a; }
+.blessing-pick.featured { background:linear-gradient(115deg,#332a29,#25212b 75%); border-color:#78604e; }
+.blessing-heading .blessing-status { margin-left:auto; white-space:nowrap; font-size:12px; color:#f4d9a8; background:#3b3026; border:1px solid #775f43; border-radius:4px; padding:2px 6px; }
+.blessing-pick p,.route-playbook p,.god-check small { font-size:13px; line-height:1.65; color:#d2cbd9; }
+.blessing-pick .blessing-benefit { color:#cfb8e6; font-weight:600; }
+.blessing-pick .blessing-warning { color:#ebca9e; }
+.blessing-source summary { cursor:pointer; font-size:12px; color:#cabbd4; }
+.blessing-source p { margin-top:7px; }
+.god-held { flex-wrap:wrap; gap:6px; }
+.god-held span { color:#b8dfc4; background:#22342c; border-radius:4px; padding:2px 6px; font-size:12px; }
+.god-other-picks,.route-playbook { display:grid; gap:7px; }
+.god-lookup li { margin-bottom:7px; }
+.god-lookup small { color:#d5b98e; }
+.route-playbook { padding:10px 0; }
+.route-playbook b { margin-right:.6em; color:#e8d5ed; }
+.god-check { display:flex; gap:7px; align-items:baseline; padding:5px 0; }
+.god-check span { display:grid; grid-template-columns:1fr; font-size:14px; }
+.god-subtitle { font-size:16px; margin:12px 0 4px; }
+.trait-choices { gap:4px; padding:7px 0; }
+.trait-choices .trait-row { align-items:center; flex-wrap:wrap; gap:5px; padding:5px 7px; border:1px solid transparent; border-radius:5px; line-height:1.45; }
+.trait-row.suggested { background:#393024; border-color:#6e5838; }
+.trait-row .trait-text { flex:1 1 165px; }
+.trait-badge { display:inline-flex; align-items:center; gap:3px; border-radius:3px; padding:1px 4px; font-size:11px; font-weight:650; }
+.trait-badge.preferred { color:#ffe1a6; background:#453624; }
+.trait-badge.optional { color:#d3c1e7; background:#352d40; }
+.trait-card .trait-badge { margin-right:4px; }
+.trait-owned { color:#b4ddc2; white-space:nowrap; }
+.learn-skill { flex-wrap:wrap; }
+.learn-skill .trait-tally { margin-left:auto; color:#c5d8cb; white-space:nowrap; }
+.trait-reason { font-size:12px; color:#d5bd9b; line-height:1.6; margin-bottom:6px; }
 .skill-record .guide-example { margin:5px 0 5px 16px; }
 .record-equipment select,.bag-grid input,.chooser select { color-scheme:dark; }
 @media(max-width:640px) {
@@ -62,4 +106,10 @@
   .topbar nav { gap:1px; }
   .topbar nav a { gap:2px; padding:7px 0; font-size:12px; }
   .topbar nav img { width:16px; height:16px; }
+}
+@media(max-width:640px) {
+  .god-panel,.routes-panel { scroll-margin-top:108px; }
+  .originals-link { font-size:12px; padding:4px 6px; margin-right:4px; }
+  .blessing-pick { padding:10px; }
+  .trait-row .trait-text { flex-basis:125px; }
 }

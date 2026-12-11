@@ -14,8 +14,51 @@
   const catalog = id => window.DS_SKILLS?.[id] || [];
   const limit = skill => skill.kind === 'passive' ? 1 : 3;
   const choices = (value, allowed, max) => Array.isArray(value) ? [...new Set(value.filter(x => allowed.includes(x)))].slice(0, max) : [];
+  const blessingSlots = {ammo:'弹仓',nonammo:'非弹仓',protection:'加护',talent:'才能',descent:'降临'};
+  function cleanBlessings(values) {
+    const catalog=window.DS_GODS?.blessings || {};
+    const slots=new Map(), extras=new Set();
+    if (Array.isArray(values)) for (const id of values) {
+      if (typeof id!=='string' || !Object.hasOwn(catalog,id)) continue;
+      const slot=catalog[id].slot;
+      if (Object.hasOwn(blessingSlots,slot)) slots.set(slot,id);
+      else extras.add(id);
+    }
+    return [...slots.values(),...extras];
+  }
+  function godAdvice(route,run) {
+    const picks=window.DS_GOD_ROUTES?.[route?.id]?.picks || [];
+    const blessings=window.DS_GODS?.blessings || {};
+    const owned=cleanBlessings(run.blessings);
+    const activeSlots=new Map(owned.map(id=>[blessings[id].slot,id]));
+    return picks.filter(p=>Object.hasOwn(blessings,p.id)).map((pick,rank)=>{
+      const blessing=blessings[pick.id], have=owned.includes(pick.id);
+      const incumbent=Object.hasOwn(blessingSlots,blessing.slot) && activeSlots.get(blessing.slot);
+      const replaces=incumbent && incumbent!==pick.id ? blessings[incumbent] : null;
+      const member=run.members[pick.hero], learned=member?.skills[pick.skill];
+      const prerequisite=blessing.requires?.length && !blessing.requires.some(id=>owned.includes(id));
+      const skills=catalog(pick.hero);
+      const plannedSkill=pick.skill && skills.find(s=>s.name===pick.skill);
+      const blockedSkill=member && plannedSkill && !learned &&
+        learnedCount(skills,plannedSkill.kind,member)>=3;
+      const need=pick.hero && !member ? '等待队员入队' :
+        pick.skill && !learned ? '等待关键技能' :
+        pick.mastery && learned?.mastery!==pick.mastery ? '等待目标大师' : '';
+      let status='可选', group=0;
+      if (have) {status='已持有'; group=3;}
+      else if (prerequisite) {status='先取前置'; group=5;}
+      else if (replaces && picks.slice(0,rank).some(p=>p.id===replaces.id)) {status='同栏备选'; group=4;}
+      else if (pick.mastery && learned?.mastery && learned.mastery!==pick.mastery) {status='大师分支不同'; group=5;}
+      else if (blockedSkill) {status='技能位已满'; group=5;}
+      else if (pick.hero && !member && Object.keys(run.members).length===5) {status='需要调整编队'; group=5;}
+      else if (need) {status=need; group=2;}
+      else if (replaces) {status='换栏候选'; group=1;}
+      return {pick,blessing,rank,status,group,replaces};
+    }).sort((a,b)=>a.group-b.group || a.rank-b.rank);
+  }
+  function learnedCount(skills,kind,member) { return skills.filter(s=>s.kind===kind && member.skills[s.name]).length; }
   function normalize(raw, team) {
-    const data = {members:{}, bag:{}, summons:[], plan:''};
+    const data = {members:{}, bag:{}, summons:[], blessings:cleanBlessings(raw?.blessings), plan:''};
     for (const id of team.filter(Boolean)) {
       const input = raw?.members?.[id];
       const member = data.members[id] = {skills:{}, gear:['','',''], special:''};
@@ -65,11 +108,25 @@
       }
       score += [...m.gear,m.special].filter(x=>x && target.gear.includes(x)).length * 3;
     }
+    for (const [i,pick] of (window.DS_GOD_ROUTES?.[route.id]?.picks || []).entries()) {
+      if (run.blessings?.includes(pick.id)) score+=i===0 ? 2 : 1;
+    }
     return score;
   }
   const guideFor = (skill,route) => skill?.guides?.find(g=>g.routeId===route?.id);
+  function traitAdvice(route,id,skill,run) {
+    if (!route) return null;
+    const guide=guideFor(skill,route);
+    if (guide && (guide.recommended.length || guide.optional?.length || /任意副属性/.test(guide.note))) {
+      const inferred=route.original || /推演/.test(guide.guideVersion);
+      return {recommended:guide.recommended,optional:guide.optional || [],basis:inferred?'机制推荐':'攻略推荐',reason:guide.note || '',mastery:guide.mastery};
+    }
+    const advice=window.DS_inferTraits?.({route,heroId:id,skill,run});
+    if (!advice) return null;
+    return {recommended:choices(advice.recommended,skill.traits,limit(skill)),optional:choices(advice.optional,skill.traits,skill.traits.length),basis:'机制推荐',reason:advice.reason,mastery:guide?.mastery};
+  }
   function availableSkill(s,member,all) {
-    return all.filter(a=>a.kind===s.kind && member.skills[a.name]).length < 3 &&
+    return learnedCount(all,s.kind,member) < 3 &&
       (!s.requires?.length || s.requires.some(name=>member.skills[name]));
   }
   function craft(name,member,bag) {
@@ -103,12 +160,13 @@
         const own = member.skills[name], guide = guideFor(s,route);
         const weight = rank + index;
         if (!own && availableSkill(s,member,list)) skills.push({id,name,title:'学习'+name,detail:s.kind==='active'?'主动技能位有空位。':'被动技能位有空位。',weight});
-        else if (own && guide) {
-          let available = guide.recommended.filter(t=>!own.traits.includes(t));
-          if (!available.length) available=(guide.optional || []).filter(t=>!own.traits.includes(t));
-          if (own.traits.length < limit(s) && available.length) skills.push({id,name,title:'强化'+name,detail:'候选出现时可取 '+available.join(' 或 ')+'。'+(guide.note || '攻略记录最终选择。'),weight});
-          else if (s.kind==='active' && own.traits.length<3 && guide.mastery) skills.push({id,name,title:'强化'+name,detail:'再选 '+(3-own.traits.length)+' 条强化，即可留意大师「'+guide.mastery+'」。攻略没有给出剩余强化的固定选法。',weight:weight+10});
-          else if (s.kind==='active' && own.traits.length===3 && !own.mastery && guide.mastery) skills.push({id,name,title:'选择'+guide.mastery,detail:name+' 已完成三次强化，可留意这个大师选项。',weight});
+        else if (own) {
+          const advice=traitAdvice(route,id,s,run);
+          let available=(advice?.recommended || []).filter(t=>!own.traits.includes(t));
+          if (!available.length) available=(advice?.optional || []).filter(t=>!own.traits.includes(t));
+          if (own.traits.length < limit(s) && available.length) skills.push({id,name,title:'强化'+name,detail:advice.basis+' · '+available.join(' 或 ')+'。'+(advice.reason || ''),weight:guide ? weight : weight+4});
+          else if (s.kind==='active' && own.traits.length<3 && guide?.mastery) skills.push({id,name,title:'强化'+name,detail:'再选 '+(3-own.traits.length)+' 条强化，即可留意大师「'+guide.mastery+'」。攻略没有给出剩余强化的固定选法。',weight:weight+10});
+          else if (s.kind==='active' && own.traits.length===3 && !own.mastery && guide?.mastery) skills.push({id,name,title:'选择'+guide.mastery,detail:name+' 已完成三次强化，可留意这个大师选项。',weight});
         }
       }
       for (const [rank,name] of target.gear.entries()) {
@@ -132,11 +190,11 @@
       const items=[...materials,...Object.keys(recipes)];
       return [skills,m.gear.map(x=>items.indexOf(x)),m.special];
     });
-    return {v:402,m:members,b:materials.map(x=>run.bag[x]),s:run.summons,p:run.plan};
+    return {v:402,m:members,b:materials.map(x=>run.bag[x]),s:run.summons,p:run.plan,g:run.blessings};
   }
   function unpack(raw,team) {
     if (raw?.v!==402) return normalize(raw,team);
-    const data={members:{},summons:raw.s,plan:raw.p,bag:{}};
+    const data={members:{},summons:raw.s,blessings:raw.g,plan:raw.p,bag:{}};
     const items=[...materials,...Object.keys(recipes)];
     team.forEach((id,i)=>{
       const input=raw.m?.[i];
@@ -152,5 +210,5 @@
     materials.forEach((m,i)=>{data.bag[m]=raw.b?.[i];});
     return normalize(data,team);
   }
-  window.DS_RUN = {materials,recipes,catalog,limit,normalize,goals,guideFor,match,next,availableSkill,pack,unpack};
+  window.DS_RUN = {materials,recipes,catalog,limit,normalize,goals,guideFor,match,next,availableSkill,pack,unpack,blessingSlots,godAdvice,traitAdvice};
 })();

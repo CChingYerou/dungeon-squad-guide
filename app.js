@@ -61,7 +61,7 @@
   const defaultTeam = defaultHero ? [defaultHero.id] : [];
   const state = {
     team: saved?.version === 1 && Array.isArray(saved.team) ? loadTeam(saved.team) : defaultTeam,
-    focus: null, tab: 'skills', view: 'planner', route: null, detailRoute: null, allRoutes: false,
+    focus: null, tab: 'skills', view: 'planner', route: null, detailRoute: null, allRoutes: false, originalsOnly:false,
     eventText: '', area: '', libraryText: '', libraryHero: null, pickerIndex: 0, previousTeam: null
   };
   state.focus = state.team.find(Boolean) || defaultHero?.id;
@@ -151,6 +151,8 @@
       (context ? '<p class="route-context">' + context + '</p>' : '') + '<p class="route-description">' + esc(route.summary) +
       '</p><div class="route-members">' + members + '</div><p class="route-reason">' + esc(routeWhy(hit)) + '</p>' +
       (note ? '<p class="route-note" aria-live="polite"><b>' + esc(heroName(forHero)) + '</b> ' + esc(note) + '</p>' : '') +
+      runViews.gods.routeSummary(route) +
+      (route.original ? '<a class="text-button original-preview" href="#planner?'+esc(new URLSearchParams({team:route.lead,route:route.id}).toString())+'">从首发预览这篇攻略 →</a>' : '')+
       '<div class="route-actions"><div class="source-links">' + sourceLinks(route.sources) + '</div><button type="button" class="apply-button" data-apply="' + esc(route.id) + '"' + (!fits || !missing.length ? ' disabled' : '') + '>' + (fits && missing.length ? icon('plus') + '补全队伍' : fits ? '队伍已齐' : '需要调整编队') + '</button></div></div></details>';
   }
   function mixedPlan(matches) {
@@ -177,13 +179,14 @@
     return '<details open class="route-card is-compatible mixed-card" data-mixed-ref="' + esc(route.id) + '"><summary><span class="route-symbol">' + portrait(lead, true) + '</span><span class="route-copy"><h3>' + (spaces ? '当前队伍 · 补位建议' : '当前队伍 · 培养建议') + '</h3><span class="route-kind">保留现有 ' + current.length + ' 位成员</span></span><span class="route-badge">混搭建议</span>' + icon('down', 'chevron') + '</summary><div class="route-body"><p class="route-context">编辑建议 · 参考「' + esc(route.name) + '」 · ' + esc(route.version) + '</p><p class="route-description">首发相同，已有 ' + kept.length + ' 位成员与参考队伍重合。混搭效果取决于实际获得的技能和队友。</p>' + recruits + roles + '<div class="source-links">' + sourceLinks(route.sources) + '</div></div></details>';
   }
   function routesPanel() {
-    const matches = orderedRoutes();
+    const matches = orderedRoutes().filter(h=>!state.originalsOnly || h.route.original);
     const chosen=matches.findIndex(hit=>hit.route.id===state.run.plan);
     if (chosen>0) matches.unshift(...matches.splice(chosen,1));
-    const mixed = mixedPlan(matches);
-    const displayed = state.allRoutes ? matches : matches.slice(0, 3);
+    const mixed = state.originalsOnly ? '' : mixedPlan(matches);
+    const displayed = state.allRoutes || state.originalsOnly ? matches : matches.slice(0, 3);
     const selected = state.route === null && !mixed ? displayed[0]?.route.id : state.route;
-    return '<section class="panel routes-panel">' + heading('route', '推荐路线', '<span class="route-count">' + matches.length + ' 条路线</span>') + '<div class="route-list">' + mixed + displayed.map(r => routeCard(r, r.route.id === selected)).join('') + '</div>' + (matches.length > 3 ? '<button class="more-routes" type="button" data-more>' + (state.allRoutes ? '收起路线' : '展开其余 ' + (matches.length - 3) + ' 条路线') + icon('down') + '</button>' : '') + '</section>';
+    return '<section class="panel routes-panel" id="route-list-panel">' + heading('route', state.originalsOnly?'原创攻略':'推荐路线', '<span class="route-count">' + matches.length + ' 条路线</span><button type="button" class="text-button" data-route-filter aria-pressed="'+state.originalsOnly+'">'+(state.originalsOnly?'全部路线':'只看原创')+'</button>') +
+      (state.originalsOnly?'<p class="original-intro">按 B402 技能机制设计。展开可看全队分工、开局和魔神选择；用首发预览可试填这局拿到的队友。</p>':'')+'<div class="route-list">' + mixed + displayed.map(r => routeCard(r, r.route.id === selected)).join('') + '</div>' + (!state.originalsOnly && matches.length > 3 ? '<button class="more-routes" type="button" data-more>' + (state.allRoutes ? '收起路线' : '展开其余 ' + (matches.length - 3) + ' 条路线') + icon('down') + '</button>' : '') + '</section>';
   }
   function dossier(id, mode) {
     const hero = byId.get(id);
@@ -210,7 +213,8 @@
   function planner() {
     const share = '<button type="button" class="share-button" data-share>' + icon('share') + '分享编队</button>';
     const preview = state.previousTeam ? '<div class="panel shared-preview"><span>正在预览分享编队</span><button class="text-button" type="button" data-adopt>存为我的编队</button><button class="text-button" type="button" data-restore>返回我的编队</button></div>' : '';
-    return intro('SQUAD PLANNER', names.planner, '根据本局的队友、技能和装备，决定下一步。', share) + preview + '<div class="workspace"><div class="planner-main">' + teamSlots() + runViews.panel() + runViews.summonPanel() + routesPanel() + '</div>' + dossier(state.focus, 'planner') + '</div>';
+    const actions='<button type="button" class="text-button originals-link" data-originals>原创攻略</button>'+share;
+    return intro('SQUAD PLANNER', names.planner, '根据本局的队友、技能和装备，决定下一步。', actions) + preview + '<div class="workspace"><div class="planner-main">' + teamSlots() + runViews.panel() + runViews.gods.panel() + runViews.summonPanel() + routesPanel() + '</div>' + dossier(state.focus, 'planner') + '</div>';
   }
   const basics = [
     { name: 'Dungeon Squad · Google Play', url: 'https://play.google.com/store/apps/details?id=com.GameCoaster.DungeonSquad', label: '开发者与游戏介绍' },
@@ -234,12 +238,15 @@
     add(window.DS_GEAR_ART_SOURCE, '原版装备图与合成配方');
     heroes.forEach(h => h.sources?.forEach(s => add(s, '角色资料')));
     builds.forEach(b => b.sources?.forEach(s => add(s, '配队攻略')));
-    Object.values(window.DS_SKILLS || {}).flat().forEach(s=>{if(s.source) add({...s.source,url:s.source.url.split('&range=')[0]},'技能强化');s.guides?.forEach(g=>add(g.source,'路线强化实录'));});
+    Object.values(window.DS_SKILLS || {}).flat().forEach(s=>{if(s.source) add({...s.source,url:s.source.url.split('&range=')[0]},'技能强化');s.guides?.forEach(g=>add(g.source,/推演/.test(g.guideVersion)?'原创强化依据':'路线强化实录'));});
+    window.DS_GODS.sources.forEach(s=>add(s,'魔神祝福机制及头像'));
+    Object.values(window.DS_GOD_ROUTES).forEach(plan=>plan.picks.forEach(p=>add(p.source,'玩家记录的祝福选择')));
     (window.DS_SUMMONS || []).forEach(s=>s.sources?.forEach(ref=>add(ref,'堕落勇者')));
     window.DS_SUMMON_RULES?.sources?.forEach(s=>add(s,'召唤栏规则'));
     events.forEach(e => e.sources?.forEach(s => add(s, '事件选项')));
     const method = '<section class="panel reference-panel">' + heading('route', '路线如何匹配') +
       '<p class="method-note">自动匹配先检查首发、五人上限和队友重合数，再比较已学技能、强化、大师与装备。招募优先提示能用现有材料配装的缺席队友，其次参考模板成员顺序。技能建议会检查技能位和前置条件，合成优先提示材料齐全的方案。排序属于工具建议，原帖的版本和适用场景列在各路线中。</p>' +
+      '<p class="method-note">原创攻略依据角色技能、祝福栏位与触发条件推演，尚未在游戏内实测。魔神建议优先显示本局已有队员与技能可利用的祝福，标出同栏替换和尚缺的前置。玩家实战点名的选项有单独出处。已取的路线目标祝福也计入自动匹配。</p>'+
       '<p class="method-note">Dungeon Squad 的角色图像及游戏图标权利归 GameCoaster 所有。界面的分类图标仅用于导航；技能与装备以各条目的名称为准。</p></section>';
     const entries = Array.from(all.values()).map(s => '<a class="source-row" href="' + esc(s.url) +
       '" target="_blank" rel="noopener noreferrer"><div><small>' + esc([...s.groups].join(' · ')) + '</small><h3>' + esc(s.name) +
@@ -312,9 +319,11 @@
       if (ids.length) {
         if (!state.previousTeam) {state.previousTeam = [...state.team];state.previousRun=state.run;}
         state.team = ids;
-        let incoming=null;
-        try {incoming=JSON.parse(new URLSearchParams(query).get('run'));} catch { /* Older or incomplete share. */ }
+        const params=new URLSearchParams(query);
+        let incoming={plan:params.get('route')};
+        if (params.has('run')) try {incoming=JSON.parse(params.get('run'));} catch { /* Keep the route preview. */ }
         state.run=window.DS_RUN.unpack(incoming,ids);
+        state.originalsOnly=false;
         state.detailRoute=null;
         state.focus = ids.find(Boolean) || defaultHero?.id;
         state.route = null;
@@ -406,6 +415,17 @@
     if (!button || button.disabled) return;
     const d = button.dataset;
     if (runViews.click(d)) return;
+    if ('originals' in d || 'routeFilter' in d) {
+      state.originalsOnly='originals' in d || !state.originalsOnly;
+      state.route=null;state.allRoutes=false;
+      render();
+      if ('originals' in d) {
+        const section=document.getElementById('route-list-panel');
+        section.querySelector('[data-route-filter]').focus({preventScroll:true});
+        section.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      }
+      return;
+    }
     if (d.view && views.includes(d.view)) {
       event.preventDefault();
       if (state.view !== d.view) location.hash = d.view;
