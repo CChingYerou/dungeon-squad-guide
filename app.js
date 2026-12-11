@@ -66,6 +66,8 @@
   };
   state.focus = state.team.find(Boolean) || defaultHero?.id;
   state.libraryHero = state.focus;
+  state.run = window.DS_RUN.normalize(saved?.version === 1 ? saved.run : null,state.team);
+  let runViews;
   let app;
   let modal;
   let modalInvoker;
@@ -74,7 +76,7 @@
 
   function save() {
     if (state.previousTeam) return;
-    try { localStorage.setItem(storageKey, JSON.stringify({ version: 1, team: state.team })); durable = true; }
+    try { localStorage.setItem(storageKey, JSON.stringify({ version: 1, team: state.team, run: state.run })); durable = true; }
     catch { durable = false; }
   }
   function announce(message) {
@@ -84,7 +86,9 @@
     timer = setTimeout(() => { toast.classList.remove('is-visible'); toast.textContent = ''; }, 3000);
   }
   function intro(key, title, description, action = '') {
-    const party = document.getElementById('banner-party')?.innerHTML || '';
+    const party = state.view === 'planner'
+      ? '<div class="banner-party live-party" aria-hidden="true" data-count="'+state.team.filter(Boolean).length+'">'+state.team.filter(Boolean).map(id=>'<span data-banner-hero="'+esc(id)+'">'+portrait(id,false,true)+'</span>').join('')+'</div>'
+      : document.getElementById('banner-party')?.innerHTML || '';
     return '<header class="page-intro"><div class="intro-copy"><div class="eyebrow"><span class="eyebrow-line"></span>' + key + '</div><h1>' + title + '</h1><p>' + description + '</p></div>' + (action ? '<div class="intro-meta">' + action + '</div>' : '') + party + '</header>';
   }
   function heading(symbol, title, extra = '') {
@@ -109,6 +113,7 @@
     const overflow = Math.max(0, missing.length + current.length - slotLimit);
     const fits = !leadMismatch && !overflow;
     const priority = [Number(fits), Number(!leadMismatch), -overflow, kept.length, Number(Boolean(state.team[0] && route.lead === state.team[0])), Number(team.includes(state.team[0])), -outside.length];
+    priority.push(window.DS_RUN.match(route,state.run), Number(/B402|00402/i.test(route.version)));
     return { route, team, kept, missing, outside, leadMismatch, overflow, fits, priority };
   }
   function orderedRoutes() {
@@ -173,6 +178,8 @@
   }
   function routesPanel() {
     const matches = orderedRoutes();
+    const chosen=matches.findIndex(hit=>hit.route.id===state.run.plan);
+    if (chosen>0) matches.unshift(...matches.splice(chosen,1));
     const mixed = mixedPlan(matches);
     const displayed = state.allRoutes ? matches : matches.slice(0, 3);
     const selected = state.route === null && !mixed ? displayed[0]?.route.id : state.route;
@@ -186,30 +193,34 @@
     if (mode === 'planner' && index >= 0) controls = '<button type="button" class="text-button" data-pick="' + index + '">' + icon('edit') + '更换</button>';
     else if (mode === 'planner' && ((!state.team[0] && canLead(id)) || (state.team.length > 0 && state.team.length < slotLimit))) controls = '<button type="button" class="text-button" data-add="' + esc(id) + '">' + icon('plus') + '加入编队</button>';
     const items = (state.tab === 'skills' ? hero.skills : hero.gear) || [];
-    const selected = mode === 'planner' && builds.find(b => b.id === state.detailRoute);
+    const selected = mode === 'planner' && (builds.find(b => b.id === state.detailRoute) || runViews.context().route);
     const note = selected?.notes?.[id];
     const advice = note ? '<b>' + esc(selected.name) + ' · </b>' + esc(note) : esc(hero.summary);
     const [tone] = elementType(hero.element);
     return '<aside class="panel intel-panel tone-' + tone + '" id="dossier">' + heading('profile', '角色档案', controls) +
       '<div class="hero-portrait">' + portrait(hero.id, false, true) + '<div class="portrait-caption"><span class="portrait-en">' + esc(hero.en) + '</span><h3>' + esc(hero.name) + '</h3><div class="hero-tags">' + marks(hero.element) + marks(hero.role) + '</div></div></div><div class="intel-content"><p class="intel-summary">' + advice + '</p>' +
-      '<div class="intel-tabs" role="group" aria-label="攻略分类">' + [['skills', 'skill', '技能推荐'], ['gear', 'gear', '装备推荐']].map(([key, image, label]) => '<button type="button" data-tab="' + key + '" aria-pressed="' + (state.tab === key) + '" class="' + (state.tab === key ? 'is-active' : '') + '">' + icon(image) + label + '</button>').join('') + '</div>' +
-      '<div class="intel-list">' + items.map((item, i) => {
+      '<div class="intel-tabs" role="group" aria-label="攻略分类">' + [['skills', 'skill', '技能'], ['traits', 'book', '强化'], ['gear', 'gear', '装备']].map(([key, image, label]) => '<button type="button" data-tab="' + key + '" aria-pressed="' + (state.tab === key) + '" class="' + (state.tab === key ? 'is-active' : '') + '">' + icon(image) + label + '</button>').join('') + '</div>' +
+      (index>=0 && mode==='planner' ? '<button class="text-button record-link" data-record="'+esc(id)+'">编辑本局记录</button>' : '')+
+      '<div class="intel-list">' + runViews.routeTargets(id,selected,state.tab) + (state.tab==='traits' ? runViews.traits(id,selected) : items.map((item, i) => {
         const image = state.tab === 'gear' ? window.DS_GEAR_ART?.[item.name] : window.DS_SKILL_ART?.[item.name];
         const mark = image ? '<img src="' + esc(image) + '" alt="">' : String(i + 1).padStart(2, '0');
         return '<article class="intel-item"><span class="item-mark">' + mark + '</span><div><h4>' + esc(item.name) + '</h4><p>' + esc(item.detail) + '</p></div></article>';
-      }).join('') + '</div><div class="source-links intel-sources">' + sourceLinks(hero.sources) + '</div></div></aside>';
+      }).join('')) + '</div><div class="source-links intel-sources">' + sourceLinks(hero.sources) + '</div></div></aside>';
   }
   function planner() {
     const share = '<button type="button" class="share-button" data-share>' + icon('share') + '分享编队</button>';
     const preview = state.previousTeam ? '<div class="panel shared-preview"><span>正在预览分享编队</span><button class="text-button" type="button" data-adopt>存为我的编队</button><button class="text-button" type="button" data-restore>返回我的编队</button></div>' : '';
-    return intro('SQUAD PLANNER', names.planner, '选择首发与已有队友，查看适配路线、技能和装备。', share) + preview + '<div class="workspace"><div class="planner-main">' + teamSlots() + routesPanel() + '</div>' + dossier(state.focus, 'planner') + '</div>';
+    return intro('SQUAD PLANNER', names.planner, '根据本局的队友、技能和装备，决定下一步。', share) + preview + '<div class="workspace"><div class="planner-main">' + teamSlots() + runViews.panel() + runViews.summonPanel() + routesPanel() + '</div>' + dossier(state.focus, 'planner') + '</div>';
   }
   const basics = [
     { name: 'Dungeon Squad · Google Play', url: 'https://play.google.com/store/apps/details?id=com.GameCoaster.DungeonSquad', label: '开发者与游戏介绍' },
     { name: 'GameCoaster · Dungeon Squad 更新记录', url: 'https://www.gamecoaster.com/dungeonsquad-release-notes', label: '开发者版本公告' },
+    { name: 'GameCoaster · v1.08.13 Build 402', url: 'https://gamecoaster.notion.site/v1-08-13-Build-402-24e4966ac9c3804cac9edc11a658c21c', label: 'B402 技能平衡调整' },
     { name: 'Matthew_GG · B402 简中配队工具', url: 'https://forum.gamer.com.tw/C.php?bsn=76118&snA=665', label: '2025 年 9 月 · DC 社区工具的汉化与数据修正' },
     { name: 'ダンジョンスクワッド攻略 Wiki', url: 'https://wikiwiki.jp/dusq/', label: '日文玩家 Wiki · 角色、装备与事件' },
-    { name: 'Dungeon Squad 情报局 Wiki', url: 'https://wikiwiki.jp/dungeon_sq/', label: '日文玩家 Wiki · 历史版本攻略' }
+    { name: 'Dungeon Squad 情报局 Wiki', url: 'https://wikiwiki.jp/dungeon_sq/', label: '日文玩家 Wiki · 历史版本攻略' },
+    { name: '日文 Wiki · 装备配方表', url:'https://wikiwiki.jp/dungeon_sq/%E8%A3%85%E5%82%99', label:'基础材料与合成配方' },
+    { name: '巴哈 · 装备名称对照', url:'https://forum.gamer.com.tw/Co.php?bsn=76118&sn=1378', label:'装备的社区译名' }
   ];
   function sourcePage() {
     const all = new Map();
@@ -223,9 +234,12 @@
     add(window.DS_GEAR_ART_SOURCE, '原版装备图与合成配方');
     heroes.forEach(h => h.sources?.forEach(s => add(s, '角色资料')));
     builds.forEach(b => b.sources?.forEach(s => add(s, '配队攻略')));
+    Object.values(window.DS_SKILLS || {}).flat().forEach(s=>{if(s.source) add({...s.source,url:s.source.url.split('&range=')[0]},'技能强化');s.guides?.forEach(g=>add(g.source,'路线强化实录'));});
+    (window.DS_SUMMONS || []).forEach(s=>s.sources?.forEach(ref=>add(ref,'堕落勇者')));
+    window.DS_SUMMON_RULES?.sources?.forEach(s=>add(s,'召唤栏规则'));
     events.forEach(e => e.sources?.forEach(s => add(s, '事件选项')));
     const method = '<section class="panel reference-panel">' + heading('route', '路线如何匹配') +
-      '<p class="method-note">工具先检查首发限制和五人上限，将能保留当前编队并补齐的路线排在前面，再按已有成员重合数和首发匹配程度排序。成员计数表示到位人数。技能与装备是基于下列机制和玩家攻略的培养建议。</p>' +
+      '<p class="method-note">自动匹配先检查首发、五人上限和队友重合数，再比较已学技能、强化、大师与装备。招募优先提示能用现有材料配装的缺席队友，其次参考模板成员顺序。技能建议会检查技能位和前置条件，合成优先提示材料齐全的方案。排序属于工具建议，原帖的版本和适用场景列在各路线中。</p>' +
       '<p class="method-note">Dungeon Squad 的角色图像及游戏图标权利归 GameCoaster 所有。界面的分类图标仅用于导航；技能与装备以各条目的名称为准。</p></section>';
     const entries = Array.from(all.values()).map(s => '<a class="source-row" href="' + esc(s.url) +
       '" target="_blank" rel="noopener noreferrer"><div><small>' + esc([...s.groups].join(' · ')) + '</small><h3>' + esc(s.name) +
@@ -257,7 +271,28 @@
   function render() {
     const before = document.activeElement;
     const restore = before && app.contains(before) ? [...before.attributes].find(a => a.name.startsWith('data-')) : null;
-    app.innerHTML = ({ planner, events: eventPage, library, sources: sourcePage })[state.view]();
+    const html=({ planner, events: eventPage, library, sources: sourcePage })[state.view]();
+    const previousParty=app.querySelector('.live-party');
+    if (state.view==='planner' && previousParty) {
+      const draft=document.createElement('template');
+      draft.innerHTML=html;
+      const nextParty=draft.content.querySelector('.live-party');
+      const oldMembers=new Map([...previousParty.children].map(el=>[el.dataset.bannerHero,el]));
+      const desired=[...nextParty.children];
+      for (const [i,entry] of desired.entries()) {
+        const id=entry.dataset.bannerHero, old=oldMembers.get(id);
+        const sameArt=old && old.querySelector('img')?.getAttribute('src')===entry.querySelector('img')?.getAttribute('src');
+        const member=sameArt ? old : entry;
+        if (sameArt) oldMembers.delete(id);
+        if (previousParty.children[i]!==member) previousParty.insertBefore(member,previousParty.children[i] || null);
+      }
+      oldMembers.forEach(el=>el.remove());
+      previousParty.dataset.count=String(desired.length);
+      const header=previousParty.closest('.page-intro');
+      while(header.nextSibling) header.nextSibling.remove();
+      draft.content.querySelector('.page-intro').remove();
+      app.append(draft.content);
+    } else app.innerHTML=html;
     document.querySelectorAll('[data-view]').forEach(el => {
       const active = el.dataset.view === state.view;
       el.classList.toggle('is-active', active);
@@ -275,14 +310,19 @@
     if (shared) {
       const ids = loadTeam(shared.split(','));
       if (ids.length) {
-        if (!state.previousTeam) state.previousTeam = [...state.team];
+        if (!state.previousTeam) {state.previousTeam = [...state.team];state.previousRun=state.run;}
         state.team = ids;
+        let incoming=null;
+        try {incoming=JSON.parse(new URLSearchParams(query).get('run'));} catch { /* Older or incomplete share. */ }
+        state.run=window.DS_RUN.unpack(incoming,ids);
+        state.detailRoute=null;
         state.focus = ids.find(Boolean) || defaultHero?.id;
         state.route = null;
       }
     }
   }
   function resetRoute() {
+    state.run=window.DS_RUN.normalize(state.run,state.team);
     state.route = null;
     state.detailRoute = null;
     state.allRoutes = false;
@@ -329,6 +369,7 @@
     const combined = [...state.team.filter(Boolean), ...additions];
     if (!state.team[0] && combined.includes(route.lead)) combined.unshift(...combined.splice(combined.indexOf(route.lead), 1));
     state.team = arrangeTeam(combined);
+    state.run.plan = id;
     state.focus = state.team.includes(state.focus) ? state.focus : state.team[0];
     resetRoute();
     state.route = id;
@@ -338,7 +379,8 @@
   async function share() {
     if (!state.team.length) { announce('先选择一位首发角色即可分享'); return; }
     const url = new URL(location.href);
-    url.hash = 'planner?team=' + state.team.join(',');
+    const data = new URLSearchParams({team:state.team.join(','),run:JSON.stringify(window.DS_RUN.pack(state.run,state.team))});
+    url.hash = 'planner?' + data.toString();
     if (url.protocol === 'file:') {
       showModal(modalHeader('分享编队') + '<p>可复制队伍名单。部署到 GitHub Pages 后即可分享带编队的网页链接。</p><input class="share-url" aria-label="队伍名单" readonly value="' + esc(state.team.filter(Boolean).map(heroName).join('、')) + '">', 'input');
       modal.querySelector('input').select();
@@ -363,6 +405,7 @@
     const button = event.target.closest('button,a[data-view]');
     if (!button || button.disabled) return;
     const d = button.dataset;
+    if (runViews.click(d)) return;
     if (d.view && views.includes(d.view)) {
       event.preventDefault();
       if (state.view !== d.view) location.hash = d.view;
@@ -398,12 +441,13 @@
       return;
     }
     if (d.hero) { inspect(d.hero, 'library'); return; }
-    if (d.tab === 'skills' || d.tab === 'gear') { state.tab = d.tab; render(); return; }
+    if (['skills','traits','gear'].includes(d.tab)) { state.tab = d.tab; render(); return; }
     if ('apply' in d) { applyRoute(d.apply); return; }
     if ('more' in d) { state.allRoutes = !state.allRoutes; render(); return; }
     if ('share' in d) { void share(); return; }
     if (state.previousTeam && ('adopt' in d || 'restore' in d)) {
-      if ('restore' in d) state.team = state.previousTeam;
+      if ('restore' in d) {state.team = state.previousTeam;state.run=state.previousRun;}
+      state.previousRun=null;
       state.previousTeam = null;
       state.focus = state.team.find(Boolean) || defaultHero?.id;
       history.replaceState(null, '', '#planner');
@@ -425,6 +469,8 @@
     toast.setAttribute('role', 'status');
     toast.setAttribute('aria-live', 'polite');
     document.body.append(modal, toast);
+    runViews=window.DS_runViews({state,esc,heading,sourceLinks,heroName,portrait,orderedRoutes,showModal,modalHeader,save,render,modal,announce});
+    document.addEventListener('change', e=>runViews.change(e.target));
     modal.addEventListener('click', e => {
       if (e.target !== modal) return;
       const b = modal.getBoundingClientRect();
