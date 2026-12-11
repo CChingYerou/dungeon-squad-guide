@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101016">
+  <meta name="description" content="地牢小队中文配队工具。按已有角色匹配社区攻略，查询技能、装备与随机事件的选项结果。">
+  <title>配队作战室 · 地牢小队</title>
+  <link rel="icon" href="game-icon.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="builds.js"></script>
+  <script defer src="events.js"></script>
+  <script defer src="art.js"></script>
+  <script defer src="gear-art.js"></script>
+  <script defer src="interface.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main-content">跳至主要内容</a>
+  <header class="topbar">
+    <div class="top-inner">
+      <a class="brand" href="#planner" aria-label="深渊战术台首页">
+        <img src="game-icon.png" width="40" height="40" alt="">
+        <span><strong>深渊战术台</strong><small>DUNGEON SQUAD</small></span>
+      </a>
+      <nav aria-label="主导航">
+        <a href="#planner" data-view="planner"><img src="icon-command.png" alt="">配队规划</a>
+        <a href="#events" data-view="events"><img src="icon-event.png" alt="">事件图鉴</a>
+        <a href="#library" data-view="library"><img src="icon-squad.png" alt="">角色图鉴</a>
+        <a href="#sources" data-view="sources"><img src="icon-book.png" alt="">资料来源</a>
+      </nav>
+      <button class="help-link" type="button" id="open-help"><span aria-hidden="true">?</span> 使用指南</button>
+    </div>
+  </header>
+  <template id="banner-party">
+    <div class="banner-party" aria-hidden="true">
+      <picture><source media="(prefers-reduced-motion: reduce)" srcset="portrait-titan.png"><img src="sprite-titan.gif" alt=""></picture>
+      <picture><source media="(prefers-reduced-motion: reduce)" srcset="portrait-diablo.png"><img src="sprite-diablo.gif" alt=""></picture>
+      <picture><source media="(prefers-reduced-motion: reduce)" srcset="portrait-cerberus.png"><img src="sprite-cerberus.gif" alt=""></picture>
+    </div>
+  </template>
+  <main id="main-content" tabindex="-1"><div id="app"></div>
+    <noscript>请启用 JavaScript 以选择角色和查询事件。</noscript>
+  </main>
+  <footer class="site-footer"><span>深渊战术台 <b>/</b> Dungeon Squad 非官方玩家工具</span><a href="https://github.com/CChingYerou/dungeon-squad-guide" target="_blank" rel="noopener noreferrer">GitHub 仓库 ↗</a></footer>
+  <dialog id="help" aria-labelledby="help-title">
+    <div class="modal-head"><h2 id="help-title">使用指南</h2><button type="button" class="icon-button" id="close-help" aria-label="关闭">×</button></div>
+    <ol class="help-list">
+      <li><strong>录入当前队伍</strong><p>在「当前编队」点编辑以更换首发，再点空位加入已有队友。首发可以从 13 位魔物中选择。</p></li>
+      <li><strong>查看下一步选择</strong><p>展开推荐路线，查看还缺哪些角色。点成员头像可读技能与装备建议。「补全队伍」只填空位，会保留你已经选定的成员。</p></li>
+      <li><strong>遇到事件时查选项</strong><p>进入「事件图鉴」，输入事件名、装备或奖励。展开条目即可查看代价、角色条件、随机结果和资料出处。</p></li>
+    </ol>
+    <p class="help-note">当前编队保存在此浏览器。点「分享编队」可生成带有队伍名单的链接。</p>
+  </dialog>
+</body>
+</html>
