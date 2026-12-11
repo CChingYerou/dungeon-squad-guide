@@ -27,7 +27,8 @@
   function overview(route) {
     const plan = window.DS_GOD_ROUTES[route.id];
     return '<div class="gp gp-overview"><div class="gp-section-title"><h3>队伍玩法</h3><span>'+escape(route.formation)+'</span></div>'+
-      '<p class="gp-intro">'+escape(route.summary)+'</p><div class="gp-phases">'+
+      '<p class="gp-intro">'+escape(route.summary)+'</p><div class="priority-overview">'+
+      window.GuidePriority.order(route,'skills',true)+window.GuidePriority.order(route,'gear',true)+'</div><div class="gp-phases">'+
       [['开局怎么打',plan.opening],['成型后怎么选',plan.turningPoint]].map(([label, desc]) =>
         '<section><h4>'+label+'</h4><p>'+escape(desc)+'</p></section>').join('')+'</div>'+
       summonSuggestions(route)+'<details class="gp-extra"><summary>路线依据<span>'+escape(route.version)+'</span></summary>'+
@@ -172,6 +173,7 @@
   }
 
   function skillTile(route, id, skill, team) {
+    const priority = window.GuidePriority.skillPriority(route,id,skill.name);
     const guide = R.guideFor(skill, route);
     const advice = R.traitAdvice(route, id, skill, team);
     const master = masteryChoice(route,id,skill,guide);
@@ -179,10 +181,12 @@
       '<li class="gp-choice"><span aria-label="推荐">★</span>'+escape(t)+'</li>').join('');
     const alternatives = (advice?.optional || []).map(t =>
       '<li class="gp-alternative"><span aria-label="备选">☆</span>'+escape(t)+'</li>').join('');
-    const prerequisite = skill.requires?.length ? '<p class="gp-prereq">前置任选其一 · '+escape(skill.requires.join(' / '))+'</p>' : '';
+    const required = (skill.requires || []).filter(name => team.members[id].skills[name]);
+    const prerequisite = required.length ? '<p class="gp-prereq">'+(required.length===1?'先学':'前置任选其一 · ')+escape(required.join(' / '))+'</p>' : '';
     const provenance = guide?.guideVersion || (route.version+' · B402 强化表');
-    return '<article class="gp-skill"><div class="gp-skill-title">'+image(skillIcons.get(skill.name),'gp-icon')+
-      '<h5>'+escape(skill.name)+'</h5><small>'+ (skill.initial ? '初始主动' : skill.kind === 'active' ? '主动' : '被动')+'</small></div>'+
+    return '<article class="gp-skill" tabindex="-1" data-tier="'+priority.tier+'" data-skill-name="'+escape(skill.name)+'"><div class="gp-skill-title">'+
+      image(skillIcons.get(skill.name),'gp-icon')+'<h5>'+escape(skill.name)+'</h5>'+window.GuidePriority.skillTag(priority)+'</div>'+
+      (skill.initial ? '<p class="gp-prereq">初始主动 · 入队自带</p>' : '')+
       (skill.supplement ? '<p class="gp-prereq"><strong>机制补选</strong> · '+escape(skill.supplement)+'</p>' : '')+
       (skill.referenceVersion ? '<p class="gp-prereq">原表选用 · '+escape(skill.referenceVersion)+'</p>' : '')+
       prerequisite+'<div class="gp-choice-title">'+escape(advice?.basis || '强化')+'</div>'+
@@ -211,9 +215,9 @@
     const team = plannedTeam(route);
     const members = route.team.map(id => {
       const target = R.goals(route,id);
-      const core = window.DS_TARGETS[route.id]?.[id]?.skills || [];
       const name = heroes.get(id).name;
-      const caption = core.length ? core.slice(0,3).join(' · ') : memberSkills(route,id).filter(s=>s.kind==='active').map(s=>s.name).join(' · ');
+      const picks = window.GuideSkillOrder.forRoute(route).filter(s => s.id===id && s.tier!=='late');
+      const caption = picks.length ? picks.slice(0,3).map(s => (s.initial?'强化':'')+s.name).join(' · ') : '后期再补';
       const role = target.reason || route.notes?.[id] || heroes.get(id).summary;
       return '<details class="gp-member" data-skill-hero="'+escape(id)+'"'+(id === route.lead?' open':'')+'>'+
         '<summary>'+image(window.DS_ART[id],'gp-face')+'<span class="gp-member-label"><strong>'+escape(name)+'</strong>'+
@@ -221,7 +225,8 @@
         '<div class="gp-member-body"><p class="gp-member-role">'+escape(role)+'</p>'+
         memberSkillGroups(route,id,team)+'</div></details>';
     });
-    return '<div class="gp gp-skills"><p class="gp-caption">主动技选三条强化后选大师，被动技选一条。★ 为优先项，☆ 为可替换的强化。</p>'+members.join('')+'</div>';
+    return '<div class="gp gp-skills">'+window.GuidePriority.order(route,'skills')+
+      '<p class="gp-caption">初始主动入队自带。主动技选三条强化后选大师，被动技选一条。★ 为推荐强化，☆ 为备选。</p>'+members.join('')+'</div>';
   }
 
   function godCards(route, member) {

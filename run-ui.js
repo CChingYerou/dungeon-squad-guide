@@ -13,7 +13,10 @@
     function panel() {
       const {hits,route} = context();
       if (!route) return '<section class="panel">'+heading('route','本局下一步')+'<p class="run-empty">选择首发后即可比较路线。</p></section>';
-      const n = R.next(route,state.team,state.run,{gear:window.GuideGear.loadout,skills:window.GuidePanels.memberSkills});
+      const n = R.next(route,state.team,state.run,{
+        gear:window.GuideGear.loadout, skills:window.GuidePanels.memberSkills,
+        skillOrder:window.GuideSkillOrder.forRoute(route), gearOrder:window.GuideGearOrder.forRoute(route),
+      });
       const action = (id,label) => id ? btn('data-record="'+esc(id)+'"',label) : '';
       const card = (label,title,detail,button) => '<article class="decision"><small>'+label+'</small><h3>'+esc(title)+'</h3><p>'+esc(detail)+'</p>'+button+'</article>';
       const skills = n.skill, gear = n.gear;
@@ -74,6 +77,7 @@
       const data=state.run.members[id], list=R.catalog(id), route=context().route;
       const perSkill = s=>{
         const own=data.skills[s.name], guide=R.guideFor(s,route), max=R.limit(s);
+        const priority = route && window.GuidePriority.skillPriority(route,id,s.name);
         const canLearn=R.availableSkill(s,data,list), required=s.requires?.length ? ' · 前置任一：'+s.requires.join(' / ') : '';
         let fields='';
         if (own) {
@@ -86,7 +90,9 @@
             (advice?.reason && (!guide || guide.note!==advice.reason)?'<p class="trait-reason">'+esc(advice.reason)+'</p>':'')+
             (guide?guideText(guide):'')+(s.masteries?.length ? '<label class="run-label">大师<select data-mastery="'+esc(s.name)+'"'+(own.traits.length<3?' disabled':'')+'>'+option('','尚未选择',own.mastery)+s.masteries.map(x=>option(x,x+(guide?.mastery===x?'　★ 路线推荐':''),own.mastery)).join('')+'</select></label>':'');
         }
-        return '<div class="skill-record"><label class="learn-skill"><input type="checkbox" data-learn="'+esc(s.name)+'"'+(own?' checked':'')+(s.initial || (!own && !canLearn)?' disabled':'')+'><b>'+esc(s.name)+'</b><small>'+(s.initial?'初始 · ':'')+(s.kind==='active'?'主动':'被动')+esc(required)+'</small>'+(own?'<small class="trait-tally">'+own.traits.length+' / '+max+(own.traits.length===max?' 已选满':' 已选')+'</small>':'')+'</label>'+fields+'</div>';
+        return '<div class="skill-record"><label class="learn-skill"><input type="checkbox" data-learn="'+esc(s.name)+'"'+(own?' checked':'')+(s.initial || (!own && !canLearn)?' disabled':'')+'><b>'+esc(s.name)+'</b>'+
+          (priority ? window.GuidePriority.skillTag(priority) : '')+
+          '<small>'+(s.initial?'初始 · ':'')+(s.kind==='active'?'主动':'被动')+esc(required)+'</small>'+(own?'<small class="trait-tally">'+own.traits.length+' / '+max+(own.traits.length===max?' 已选满':' 已选')+'</small>':'')+'</label>'+fields+'</div>';
       };
       const aliases={'生命石':'生命之石','自然之理':'自然的规律','魔力石':'魔力之石','血之剑':'血剑','剑术教科书':'剑术教本','魔法理解':'魔法的理解','引力之星':'引力子之星','符文盾牌':'符文纹路盾牌','黄金盾牌':'黄金盾'};
       const gearOptions = (items,current)=>items.map(x=>option(x,aliases[x]?x+' / '+aliases[x]:x,current)).join('');

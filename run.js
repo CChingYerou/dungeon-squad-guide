@@ -147,8 +147,20 @@
   }
   function next(route,team,run,plan={}) {
     const itemsFor = id => plan.gear ? plan.gear(route,id) : goals(route,id).gear.map(name=>({name}));
+    const skillOrder = plan.skillOrder || [];
+    const gearOrder = plan.gearOrder || [];
+    const orderIndex = (order,id,name) => order.findIndex(item => item.id===id && item.name===name);
+    // Unlock each phase's essentials before spending all upgrades on one skill.
+    function skillWeight(id,skill,own,fallback) {
+      const rank = orderIndex(skillOrder,id,skill.name);
+      if (rank<0) return fallback;
+      const phase = {core:0,next:1,late:2}[skillOrder[rank].tier];
+      const upgrade = own && !(skill.initial && !own.traits.length) && own.traits.length < limit(skill);
+      return (2*phase + Number(Boolean(upgrade))) * skillOrder.length + rank;
+    }
     const candidates=route.team.filter(id=>!team.includes(id)).map(id=>{
-      const ready=itemsFor(id).find(item=>craft(item.name,{gear:['','','']},run.bag)?.missing.length===0);
+      const ready=itemsFor(id).filter(item=>craft(item.name,{gear:['','','']},run.bag)?.missing.length===0)
+        .sort((a,b)=>orderIndex(gearOrder,id,a.name)-orderIndex(gearOrder,id,b.name))[0];
       return {id,ready:ready?.name};
     });
     const proposed=team.filter(Boolean).length < 5 ? candidates.find(c=>c.ready) || candidates[0] : null;
@@ -162,20 +174,21 @@
       for (const [rank,s] of chosen.entries()) {
         const name = s.name;
         const own = member.skills[name], guide = guideFor(s,route);
-        const weight = rank + index;
+        const weight = skillWeight(id,s,own,rank+index);
         if (!own && availableSkill(s,member,list)) skills.push({id,name,title:'学习'+name,detail:s.supplement || (s.kind==='active'?'主动技能位有空位。':'被动技能位有空位。'),weight});
         else if (own) {
           const advice=traitAdvice(route,id,s,run);
           let available=(advice?.recommended || []).filter(t=>!own.traits.includes(t));
           if (!available.length) available=(advice?.optional || []).filter(t=>!own.traits.includes(t));
-          if (own.traits.length < limit(s) && available.length) skills.push({id,name,title:'强化'+name,detail:advice.basis+' · '+available.join(' 或 ')+'。'+(advice.reason || ''),weight:guide ? weight : weight+4});
-          else if (s.kind==='active' && own.traits.length<3 && guide?.mastery) skills.push({id,name,title:'强化'+name,detail:'再选 '+(3-own.traits.length)+' 条强化，即可留意大师「'+guide.mastery+'」。攻略没有给出剩余强化的固定选法。',weight:weight+10});
+          if (own.traits.length < limit(s) && available.length) skills.push({id,name,title:'强化'+name,detail:advice.basis+' · '+available.join(' 或 ')+'。'+(advice.reason || ''),weight:guide || skillOrder.length ? weight : weight+4});
+          else if (s.kind==='active' && own.traits.length<3 && guide?.mastery) skills.push({id,name,title:'强化'+name,detail:'再选 '+(3-own.traits.length)+' 条强化，即可留意大师「'+guide.mastery+'」。攻略没有给出剩余强化的固定选法。',weight:skillOrder.length ? weight : weight+10});
           else if (s.kind==='active' && own.traits.length===3 && !own.mastery && guide?.mastery) skills.push({id,name,title:'选择'+guide.mastery,detail:name+' 已完成三次强化，可留意这个大师选项。',weight});
         }
       }
       for (const [rank,item] of itemsFor(id).entries()) {
         const c = craft(item.name,member,run.bag);
-        if (c) gear.push({...c,id,name:item.name,added:!!item.added,weight:index+rank});
+        const priority = orderIndex(gearOrder,id,item.name);
+        if (c) gear.push({...c,id,name:item.name,added:!!item.added,weight:priority<0 ? index+rank : priority});
       }
     }
     skills.sort((a,b)=>a.weight-b.weight);

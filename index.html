@@ -14,27 +14,31 @@
   <link rel="stylesheet" href="guide-gear.css?v=loadout3">
   <link rel="stylesheet" href="guide-reader.css?v=loadout3">
   <link rel="stylesheet" href="guide-member.css?v=member-guides">
+  <link rel="stylesheet" href="guide-priority.css?v=route-order">
   <script defer src="builds.js"></script>
   <script defer src="routes-extra.js"></script>
   <script defer src="traits.js?v=member-guides"></script>
   <script defer src="gods.js"></script>
   <script defer src="god-routes.js"></script>
   <script defer src="original-routes.js"></script>
-  <script defer src="trait-advice.js"></script>
+  <script defer src="trait-advice.js?v=route-order"></script>
   <script defer src="summons.js"></script>
-  <script defer src="run.js?v=member-guides"></script>
+  <script defer src="run.js?v=route-order"></script>
   <script defer src="god-ui.js"></script>
-  <script defer src="run-ui.js?v=loadout3"></script>
+  <script defer src="run-ui.js?v=route-order"></script>
   <script defer src="events.js"></script>
   <script defer src="art.js"></script>
   <script defer src="gear-art.js"></script>
   <script defer src="interface.js"></script>
-  <script defer src="guide-catalog.js?v=member-guides"></script>
+  <script defer src="guide-catalog.js?v=route-order"></script>
   <script defer src="guide-loadouts.js?v=member-guides"></script>
-  <script defer src="guide-panels.js?v=member-guides"></script>
-  <script defer src="guide-gear.js?v=member-guides"></script>
+  <script defer src="guide-panels.js?v=route-order"></script>
+  <script defer src="guide-gear.js?v=route-order"></script>
+  <script defer src="guide-skill-order.js?v=route-order"></script>
+  <script defer src="guide-gear-order.js?v=route-order"></script>
+  <script defer src="guide-priority.js?v=route-order"></script>
   <script defer src="guide-member.js?v=member-guides"></script>
-  <script defer src="guide-reader.js?v=member-guides"></script>
+  <script defer src="guide-reader.js?v=route-order"></script>
   <script defer src="app.js?v=selected-route"></script>
 </head>
 <body>
@@ -69,7 +73,7 @@
     <div class="modal-head"><h2 id="help-title">使用指南</h2><button type="button" class="icon-button" id="close-help" aria-label="关闭">×</button></div>
     <ol class="help-list">
       <li><strong>选定这局要用的路线</strong><p>点图卡展开攻略，再点「选定此路线」，它就会单独显示在顶部。下方可以继续筛选和浏览其他路线。点「改选此路线」或「取消选择」，原路线会按原顺序归位。选择保存在当前浏览器。</p></li>
-      <li><strong>查技能、装备与魔神</strong><p>在同一张图卡上切换分页。角色技能页用星标提示强化选项，装备页列出五名队员各自的三件普通装备和合成材料，魔神页注明祝福顺位与适用条件。</p></li>
+      <li><strong>先拿什么、先合给谁</strong><p>总览按顺序列出成型技能和前三件装备，点任一项可跳到技能详情或配方。初始技能自带，顺序表示何时强化。技能和装备分页可展开查看后续顺序，魔神页列出祝福顺位与适用条件。</p></li>
       <li><strong>查看单个队员的攻略</strong><p>点阵容卡上的角色头像，可集中查看这名队员的三个主动、三个被动、技能强化和装备配方。按队伍需要补上的技能标有「机制补选」。点另一位队员可切换，点「返回整队攻略」回到先前的分页。</p></li>
       <li><strong>遇到事件时查选项</strong><p>进入「事件图鉴」，输入事件名、装备或奖励。展开条目即可查看代价、角色条件、随机结果和资料出处。</p></li>
     </ol>

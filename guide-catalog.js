@@ -35,7 +35,8 @@
   }
 
   function card(route, heroes, open, detailHTML, memberViewId) {
-    const {skills, gear} = window.DS_RUN.goals(route, route.lead);
+    const firstSkill = window.GuideSkillOrder.forRoute(route)[0];
+    const firstGear = window.GuideGearOrder.forRoute(route)[0];
     const godPick = window.DS_GOD_ROUTES?.[route.id]?.picks[0];
     const blessing = window.DS_GODS?.blessings[godPick?.id];
     const opening = window.DS_GOD_ROUTES?.[route.id]?.opening || route.summary;
@@ -43,8 +44,9 @@
     const gamePlan = sentences[0]?.length < 18 ? sentences.slice(0, 2).join('') : sentences[0];
     const id = escape(route.id);
     const origin = route.sources?.[0]?.name;
-    const routeCues = cue('首发技能', skills[0], window.DS_SKILL_ART?.[skills[0]]) +
-      cue('首发装备', gear[0], window.DS_GEAR_ART?.[gear[0]]) +
+    const shortName = member => heroes.get(member).name.replace(/^堕落的/,'');
+    const routeCues = cue(shortName(firstSkill.id)+(firstSkill.initial?'先强化':'先学'), firstSkill.name, window.GuidePanels.skillIcon(firstSkill.name)) +
+      cue('先给'+shortName(firstGear.id), firstGear.name, window.DS_GEAR_ART?.[firstGear.name]) +
       cue('魔神祝福', blessing?.name, window.DS_GODS?.portraits[blessing?.god]);
     const names = route.team.map(hero => heroes.get(hero)?.name || hero);
     return '<article class="gc-card gc-' + (tones[route.element] || 'other') + (open ? ' gc-open' : '') + '">' +

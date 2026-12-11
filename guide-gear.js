@@ -187,14 +187,15 @@
     return '<span class="gg-token' + (result ? ' gg-result' : '') + '">' + art(file) + '<span>' + esc(name) + '</span></span>';
   }
   function recipe(item, index, teamOwner, heroId) {
-    const {name,label,reason} = item;
+    const {name,label,reason,rank} = item;
     const parts = window.DS_RUN.recipes[name];
     if (!parts) return '';
     let aura = '';
     if (teamEffects.has(name) && teamOwner !== heroId) {
       aura = '<small class="gg-aura">与' + esc(byHero(teamOwner).name) + '的全队效果重复</small>';
     }
-    return '<li class="gg-recipe"><div class="gg-slot-head"><b>装备槽 '+(index+1)+'</b><span>'+esc(label)+'</span></div><div class="gg-equation">' +
+    return '<li class="gg-recipe" tabindex="-1" data-gear-rank="'+rank+'"><div class="gg-slot-head"><b>装备槽 '+(index+1)+'</b><span>'+esc(label)+'</span></div>' +
+      window.GuidePriority.gearTag(rank)+'<div class="gg-equation">' +
       token(parts[0], materialArt[parts[0]]) + '<span class="gg-op">＋</span>' +
       token(parts[1], materialArt[parts[1]]) + '<span class="gg-op">→</span>' +
       token(name, window.DS_GEAR_ART[name], true) + '</div>' + (reason ? '<p class="gg-slot-reason">'+esc(reason)+'</p>' : '') + aura + '</li>';
@@ -286,10 +287,12 @@
   }
   function equipmentPage(route, member = '') {
     const owners = new Map();
-    for (const id of route.team) for (const gear of goals(route,id)) if (!owners.has(gear)) owners.set(gear, id);
+    for (const item of window.GuideGearOrder.forRoute(route)) {
+      if (!owners.has(item.name)) owners.set(item.name, item.id);
+    }
     const members = (member ? [member] : route.team).map(id => {
       const hero = byHero(id);
-      const items = loadout(route, id);
+      const items = window.GuidePriority.equipment(route,id);
       const original = window.DS_TARGETS[route.id]?.[id];
       const recommendation = original?.reason?.split(/(?<=[。！？])/).filter(sentence =>
           /双戒|双水晶|先合|优先做|装备|可换大剑|换古代之书|戒指之间|最后一个槽|符文盾牌或黄金项链/.test(sentence) &&
@@ -320,8 +323,9 @@
       '时占用该角色的特殊槽。' + esc(legends[gift.item][2]) + '</p></div>' : '';
     const archive=archivedGear[route.id];
     const showRelic = !member || member === route.lead;
-    return '<div class="gg-page"><section><h3>' + (member ? '装备与合成' : '五人配装') + '</h3>' +
-      (member ? '' : '<p class="gg-intro">每人三个普通装备槽。每张配方用两件材料合成一件成品。标有「机制补配」的装备按本队技能与分工补足。</p>') +
+    return '<div class="gg-page">'+(member ? '' : window.GuidePriority.order(route,'gear'))+
+      '<section><h3>' + (member ? '装备与合成' : '五人配装') + '</h3>' +
+      (member ? '' : '<p class="gg-intro">按全队顺位合成，材料不足时可先做下一件。「机制补配」标出按分工补齐的装备。</p>') +
       '<div class="gg-members">' + members + '</div></section>' +
       '<section class="gg-artifacts"><h3>神器分配</h3><p class="gg-intro">' +
       (tiles || giftText ? '传奇装备和魔神装备共用每人一个特殊槽。以下按路线目标技能推演，遇到适合的掉落时再分配。' : '本路线的推荐神器优先分给其他队员。') + '</p>' +
@@ -333,5 +337,6 @@
       (showRelic && documented && route.sources?.[0] ? link(route.sources[0].url,'本路线圣物出处') : '') +
       '</footer></div>';
   }
-  window.GuideGear = {render:equipmentPage,memberEquipment:equipmentPage,loadout,goals,core:(route,id) => goals(route,id)[0] || ''};
+  window.GuideGear = {render:equipmentPage,memberEquipment:equipmentPage,loadout,goals,
+    isTeamEffect:name => teamEffects.has(name),core:(route,id) => goals(route,id)[0] || ''};
 })();

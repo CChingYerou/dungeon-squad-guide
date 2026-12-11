@@ -90,14 +90,15 @@
       const skillGroup = (kind, title) => {
         const rows = skills.filter(skill => skill.kind === kind).map(skill => {
           const tag = skill.initial ? '初始' : skill.supplement ? '机制补选' : skill.referenceVersion ? '原表 '+skill.referenceVersion : '';
+          const priority = window.GuidePriority.skillPriority(route,id,skill.name);
           return '<li'+(skill.supplement?' title="'+esc(skill.supplement)+'"':'')+'>'+image(window.GuidePanels.skillIcon(skill.name))+
-            '<span>'+esc(skill.name)+'</span>'+(tag ? '<small>'+tag+'</small>' : '')+'</li>';
+            '<span>'+esc(skill.name)+'</span>'+(tag ? '<small>'+tag+'</small>' : '')+window.GuidePriority.skillTag(priority)+'</li>';
         });
         return '<h4>'+title+'</h4><ul class="profile-skills" data-profile-skills="'+kind+'">'+rows.join('')+'</ul>';
       };
-      const gear = window.GuideGear.loadout(route,id).map(({name,added,reason,label}, index) =>
-        '<li'+(reason?' title="'+esc(reason)+'"':'')+'><span class="profile-slot">槽 '+(index+1)+'</span>'+
-        image(window.DS_GEAR_ART[name])+'<span>'+esc(name)+'</span><small>'+esc(label || (added?'机制补配':'路线配装'))+'</small></li>');
+      const gear = window.GuidePriority.equipment(route,id).map(({name,reason,label,rank}) =>
+        '<li title="'+esc([label,reason].filter(Boolean).join(' · '))+'">'+image(window.DS_GEAR_ART[name])+
+        '<span>'+esc(name)+'</span>'+window.GuidePriority.gearTag(rank)+'</li>');
       const versionNote=window.GuidePanels.archiveNote(route,id);
       return '<section class="guide-core">'+skillGroup('active','推荐主动技能')+skillGroup('passive','推荐被动技能')+
         (versionNote ? '<p class="profile-version-note">'+esc(versionNote)+'</p>' : '')+
@@ -177,13 +178,32 @@
       portraitButton?.focus({preventScroll:true});
       scrollToCard();
     }
+    function showPriority(kind,index) {
+      const route = active();
+      if (!route) return;
+      const gear = kind==='gear';
+      const order = gear ? window.GuideGearOrder : window.GuideSkillOrder;
+      const item = order.forRoute(route)[index];
+      if (!item) return;
+      selectHero(item.id);
+      selectTab(kind);
+      const selector = gear ? '.gg-recipe[data-gear-rank="'+(index+1)+'"]' :
+        '[data-skill-hero="'+CSS.escape(item.id)+'"] [data-skill-name="'+CSS.escape(item.name)+'"]';
+      const target = document.querySelector(selector);
+      if (!target) return;
+      const group = target.closest('details');
+      if (group) group.open=true;
+      target.focus({preventScroll:true});
+      target.scrollIntoView({block:'center',behavior:'instant'});
+    }
     function click(button) {
       const d = button.dataset;
       if ('guidePin' in d) {
         if (d.guidePin===active()?.id) setSelection(d.guidePin);
       } else if ('guideUnpin' in d) {
         if (d.guideUnpin===selectedId) setSelection('');
-      } else if ('guideMember' in d) openMember(d.guideRoute,d.guideMember);
+      } else if ('priority' in d) showPriority(d.priority,Number(d.priorityIndex));
+      else if ('guideMember' in d) openMember(d.guideRoute,d.guideMember);
       else if ('guideTeam' in d) {
         memberView=false; write(true); render();
         document.getElementById('read-tab-'+tab)?.focus();
