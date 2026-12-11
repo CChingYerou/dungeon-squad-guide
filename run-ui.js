@@ -52,13 +52,6 @@
       const title = (current?'本路线 · ':'')+name+' · '+(g.guideVersion || '');
       return '<div class="guide-example"><strong>'+esc(title)+'</strong><p>'+esc(g.recommended.join(' / '))+'</p>'+(g.optional?.length?'<p>攻略备选 · '+esc(g.optional.join(' / '))+'</p>':'')+(g.mastery?'<small>大师 · '+esc(g.mastery)+'</small>':'')+(g.note?'<p>'+esc(g.note)+'</p>':'')+'<div class="source-links">'+sourceLinks([g.source])+'</div></div>';
     }
-    function routeTargets(id,route,tab) {
-      const entry=window.DS_TARGETS?.[route?.id]?.[id];
-      if (!entry || tab==='traits') return '';
-      const targets=tab==='gear' ? entry.gear : R.goals(route,id).skills;
-      if (!targets?.length) return '';
-      return '<div class="guide-example target-summary"><strong>'+esc(route.name)+' · '+(tab==='gear'?'目标装备':'目标技能')+'</strong><p>'+esc(targets.join('、'))+'</p><small>'+esc(route.version)+'</small><div class="source-links">'+sourceLinks(route.sources)+'</div></div>';
-    }
     function traitMark(trait,advice) {
       const preferred=advice?.recommended.includes(trait), optional=advice?.optional?.includes(trait);
       if (!preferred && !optional) return '';
@@ -108,7 +101,7 @@
     function change(el) {
       if (gods.change(el)) return;
       const d=el.dataset, member=state.run.members[editing];
-      if ('plan' in d) {state.run.plan=el.value;state.route=el.value || null;state.detailRoute=null;}
+      if ('plan' in d) state.run.plan=el.value;
       else if ('summonSlot' in d) {
         if (el.value) state.run.summons[Number(d.summonSlot)]=el.value;
         else state.run.summons.splice(Number(d.summonSlot),1);
@@ -156,6 +149,6 @@
       } else return false;
       return true;
     }
-    return {panel,summonPanel,gods,traits,routeTargets,record,context,change,click};
+    return {panel,summonPanel,gods,traits,record,context,change,click};
   };
 })();

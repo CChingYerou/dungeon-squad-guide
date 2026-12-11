@@ -1,0 +1,102 @@
+.gg-page {
+  display: grid;
+  gap: 24px;
+  color: var(--text);
+}
+.gg-page h3, .gg-page h4, .gg-page p, .gg-page ul { margin: 0; }
+.gg-page h3 { font-size: 18px; }
+.gg-page .gg-intro, .gg-page .gg-member-note, .gg-page .gg-relic-slot {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.gg-page .gg-intro { margin: 5px 0 13px; }
+.gg-members { display: grid; gap: 10px; }
+.gg-member {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--inset);
+}
+.gg-character {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.gg-character:hover strong, .gg-character:focus-visible strong { color: var(--accent); }
+.gg-character:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.gg-character img {
+  width: 35px;
+  height: 35px;
+  image-rendering: pixelated;
+  object-fit: contain;
+  border-radius: 5px;
+  background: #282330;
+}
+.gg-character strong { display: block; font-size: 14px; }
+.gg-character small, .gg-legend-top small, .gg-relic small { color: var(--muted); font-size: 11px; }
+.gg-formulas, .gg-legends {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr));
+  gap: 7px;
+  padding: 0;
+  list-style: none;
+}
+.gg-page .gg-formulas { margin-top: 9px; }
+.gg-recipe, .gg-legend {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #34323e;
+  border-radius: 6px;
+  background: #211f29;
+}
+.gg-equation {
+  display: grid;
+  grid-template-columns: minmax(28px,1fr) 12px minmax(28px,1fr) 14px minmax(48px,1.65fr);
+  align-items: start;
+  justify-items: center;
+  max-width: 235px;
+  margin: 0 auto;
+}
+.gg-token {
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+.gg-token img { width: 28px; height: 28px; object-fit: contain; image-rendering: pixelated; }
+.gg-result { font-weight: 700; color: var(--text); }
+.gg-result img { width: 32px; height: 32px; margin-top: -2px; margin-bottom: -2px; }
+.gg-op { padding-top: 3px; color: var(--soft); font-size: 13px; }
+.gg-aura { display: block; margin-top: 5px; color: #e5be88; font-size: 11px; text-align: center; }
+.gg-page .gg-member-note { margin-top: 8px; }
+.gg-legend { padding: 11px; }
+.gg-legend-top { display: flex; align-items: center; gap: 8px; }
+.gg-legend-top img, .gg-gift img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
+.gg-legend-top strong { display: block; font-size: 15px; color: #efcd9d; }
+.gg-legend p, .gg-gift p, .gg-relic p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.gg-page .gg-holder { color: var(--text); margin: 9px 0 4px; }
+.gg-gift { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.gg-gift strong { display: block; color: var(--text); }
+.gg-relic { padding: 14px; background: #262031; border-left: 3px solid var(--accent); border-radius: 0 7px 7px 0; }
+.gg-relic small { color: var(--accent); }
+.gg-relic h4 { font-size: 15px; margin: 4px 0; }
+.gg-page .gg-relic-slot { margin-top: 6px; font-size: 12px; }
+.gg-sources { display: flex; flex-wrap: wrap; gap: 5px 14px; }
+.gg-sources a { color: var(--accent); font-size: 12px; text-underline-offset: 3px; }
+@media(max-width:500px) {
+  .gg-formulas { grid-template-columns: 1fr; }
+  .gg-equation { max-width: none; grid-template-columns: minmax(40px,1fr) 18px minmax(40px,1fr) 22px minmax(82px,1.5fr); }
+  .gg-recipe { padding: 6px; }
+  .gg-token { font-size: 12px; }
+}

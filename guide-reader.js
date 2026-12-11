@@ -1,0 +1,136 @@
+(() => {
+  'use strict';
+  const tabs = [
+    ['overview', '总览'], ['skills', '角色技能'], ['gear', '装备与神器'], ['gods', '魔神'],
+  ];
+  window.DS_guideReader = ({esc, heading, portrait, byId, showModal, modalHeader, modal, render}) => {
+    const routes = [...window.DS_BUILDS].sort((a, b) => Number(/B402/.test(b.version)) - Number(/B402/.test(a.version)));
+    let activeId = '', tab = 'overview', heroId = '', lead = '', original = false;
+    const visible = route => (!lead || route.lead === lead) && (!original || route.original);
+    const active = () => routes.find(r => r.id === activeId && visible(r));
+    const profileRoute = () => active() || routes.find(visible);
+    const guideURL = (route, page = 'overview', member = '') => '#planner?' + new URLSearchParams({
+      guide: route.id, ...(page !== 'overview' && {tab:page}), ...(route.team.includes(member) && {hero:member})
+    }).toString();
+
+    function read(params) {
+      const first = byId.get(params.get('lead'));
+      lead = first && first.starter !== false ? first.id : '';
+      original = params.get('original') === '1';
+      const next = routes.find(r => r.id === (params.get('guide') || params.get('route')) && visible(r));
+      activeId = next?.id || '';
+      tab = tabs.some(([key]) => key === params.get('tab')) ? params.get('tab') : 'overview';
+      heroId = next?.team.includes(params.get('hero')) ? params.get('hero') : '';
+    }
+    function write(push) {
+      const params = new URLSearchParams();
+      if (activeId) params.set('guide', activeId);
+      if (activeId && tab !== 'overview') params.set('tab', tab);
+      if (activeId && heroId && heroId !== active()?.lead) params.set('hero', heroId);
+      if (lead) params.set('lead', lead);
+      if (original) params.set('original', '1');
+      const hash = '#planner' + (params.size ? '?' + params : '');
+      if (hash !== location.hash) history[push ? 'pushState' : 'replaceState'](null, '', hash);
+    }
+    function coreItems(route, id) {
+      const goals = window.DS_RUN.goals(route,id);
+      const skills = window.DS_RUN.catalog(id);
+      const item = (name, image) => '<li>' + (image ? '<img src="'+esc(image)+'" alt="">' : '') + esc(name) + '</li>';
+      const skillArt = window.DS_SKILL_ART || {};
+      const skillRows = goals.skills.filter(name => skills.some(s => s.name === name)).slice(0, 2).map(name => {
+        const path = Object.keys(skillArt).find(key => key.split(' → ')[0] === name);
+        return item(name, skillArt[path]);
+      });
+      const gearRows = window.GuideGear.goals(route,id).slice(0, 2).map(name => item(name, window.DS_GEAR_ART?.[name]));
+      return '<div class="guide-core"><h4>核心技能</h4><ul>' + skillRows.join('') + '</ul><h4>核心装备'+(!goals.gear.length?' · 机制建议':'')+'</h4><ul>' + gearRows.join('') + '</ul></div>';
+    }
+    function profile(route, selected = heroId, interactive = true) {
+      if (!route) return '<p class="run-empty">选择有攻略的首发即可查看队员。</p>';
+      const id = route.team.includes(selected) ? selected : route.lead;
+      const hero = byId.get(id);
+      const members = route.team.map(member => '<button type="button" '+(interactive?'data-guide-hero':'data-inspect')+'="'+esc(member)+'" aria-label="查看'+esc(byId.get(member).name)+'的路线档案" aria-pressed="'+(member===id)+'" title="'+esc(byId.get(member).name)+'">'+portrait(member)+'</button>').join('');
+      const note = route.notes?.[id] || window.DS_RUN.goals(route,id).reason || hero.summary;
+      return '<div class="read-profile"><p class="profile-route">'+esc(route.name)+' <span>· '+esc(id===route.lead?'首发':'队友')+'</span></p><div class="profile-switch" role="group" aria-label="选择路线中的角色">'+members+'</div><div class="hero-portrait">'+portrait(id,false,true)+'<div class="portrait-caption"><span class="portrait-en">'+esc(hero.en)+'</span><h3>'+esc(hero.name)+'</h3></div></div><section class="profile-job"><h4>队内作用</h4><p>'+esc(note)+'</p></section>'+coreItems(route,id)+'</div>';
+    }
+    function detail(route) {
+      const content = {overview:window.GuidePanels.overview, skills:window.GuidePanels.skills, gear:window.GuideGear.render, gods:window.GuidePanels.gods}[tab](route);
+      const nav = tabs.map(([key,label]) => '<button type="button" role="tab" id="read-tab-'+key+'" data-read-tab="'+key+'" aria-controls="read-page" aria-selected="'+(key===tab)+'" tabindex="'+(key===tab?'0':'-1')+'">'+label+'</button>').join('');
+      return '<div class="guide-read"><div class="read-nav"><div class="read-tabs" role="tablist" aria-label="'+esc(route.name)+'攻略分页">'+nav+'</div><button class="read-mobile-profile" type="button" data-read-profile>角色档案</button></div><div id="read-page" class="read-page" role="tabpanel" tabindex="0" aria-labelledby="read-tab-'+tab+'">'+content+'</div></div>';
+    }
+    function focusMemberSection() {
+      if (!heroId || tab!=='skills') return;
+      const sections = document.querySelectorAll('#read-page [data-skill-hero]');
+      if (sections.length) sections.forEach(el=>{el.open=el.dataset.skillHero===heroId;});
+    }
+    function layout() {
+      const route = active();
+      return '<div class="workspace guide-workspace">' + window.GuideCatalog.render(routes, activeId, route ? detail(route) : '', {lead,original}) +
+        '<aside class="panel guide-dossier" aria-label="路线角色档案">'+heading('profile','角色档案')+profile(profileRoute())+'</aside></div>';
+    }
+    function scrollToCard() {
+      if (!activeId) return;
+      const trigger = document.querySelector('[data-guide-open="'+CSS.escape(activeId)+'"]');
+      if (!trigger) return;
+      const box = trigger.getBoundingClientRect();
+      if (box.top < 0 || box.bottom > window.innerHeight) trigger.scrollIntoView({block:'start',behavior:'instant'});
+    }
+    function showProfile() {
+      showModal(modalHeader('角色档案')+'<div class="mobile-dossier">'+profile(profileRoute())+'</div>', '[data-close]');
+    }
+    function selectHero(id) {
+      if (!profileRoute()?.team.includes(id)) return;
+      heroId = id;
+      if (active()) write(false);
+      const area = document.querySelector('.guide-dossier .read-profile');
+      if (area) area.outerHTML = profile(profileRoute());
+      if (modal.open && modal.querySelector('.mobile-dossier')) {
+        modal.querySelector('.mobile-dossier').innerHTML = profile(profileRoute());
+        modal.querySelector('[data-guide-hero="'+CSS.escape(id)+'"]')?.focus({preventScroll:true});
+      }
+    }
+    function selectTab(key) {
+      const route=active();
+      if (!route || !tabs.some(([id])=>id===key) || tab===key) return;
+      tab=key;
+      write(true);
+      const section = document.querySelector('.guide-read');
+      section.outerHTML = detail(route);
+      focusMemberSection();
+      document.getElementById('read-tab-'+key)?.focus({preventScroll:true});
+    }
+    function filter(nextLead, nextOriginal) {
+      lead = nextLead; original = nextOriginal;
+      if (!active()) {activeId=''; tab='overview'; heroId='';}
+      write(true); render();
+    }
+    function click(button) {
+      const d = button.dataset;
+      if ('guideOpen' in d) {
+        const route=routes.find(r=>r.id===d.guideOpen && visible(r));
+        if (!route) return false;
+        activeId = activeId===route.id ? '' : route.id;
+        tab='overview'; heroId=''; write(true); render();
+        const trigger=document.querySelector('[data-guide-open="'+CSS.escape(route.id)+'"]');
+        trigger?.focus({preventScroll:true});
+        if (activeId) scrollToCard();
+      } else if ('readTab' in d) selectTab(d.readTab);
+      else if ('guideHero' in d) {
+        selectHero(d.guideHero);
+        if (!modal.open && button.closest('.read-page') && window.matchMedia('(max-width: 820px)').matches) showProfile();
+        else if (!modal.open && !button.isConnected) document.querySelector('.guide-dossier [data-guide-hero="'+CSS.escape(d.guideHero)+'"]')?.focus({preventScroll:true});
+      } else if ('guideOriginal' in d) filter(lead,!original);
+      else if ('readProfile' in d) showProfile();
+      else return false;
+      return true;
+    }
+    function keydown(event) {
+      const key=event.target.dataset.readTab;
+      if (!key || !['ArrowRight','ArrowLeft','Home','End'].includes(event.key)) return;
+      event.preventDefault();
+      const i=tabs.findIndex(([id])=>id===key);
+      const next=event.key==='Home'?0:event.key==='End'?tabs.length-1:(i+(event.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;
+      selectTab(tabs[next][0]);
+    }
+    return {layout, read, active, profile, guideURL, scrollToCard, focusMemberSection, click, keydown, selectHero, filterLead:value=>filter(value,original)};
+  };
+})();

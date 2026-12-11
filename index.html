@@ -4,11 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#101016">
-  <meta name="description" content="地牢小队中文配队工具。按已有角色匹配社区攻略，查询技能、装备与随机事件的选项结果。">
+  <meta name="description" content="地牢小队中文阵容攻略。查看五人阵容、技能强化与大师、装备合成、神器分配、魔神祝福及随机事件。">
   <title>配队作战室 · 地牢小队</title>
   <link rel="icon" href="game-icon.png">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="run.css?v=blessings">
+  <link rel="stylesheet" href="guide-catalog.css">
+  <link rel="stylesheet" href="guide-panels.css">
+  <link rel="stylesheet" href="guide-gear.css">
+  <link rel="stylesheet" href="guide-reader.css">
   <script defer src="builds.js"></script>
   <script defer src="routes-extra.js"></script>
   <script defer src="traits.js"></script>
@@ -24,7 +28,11 @@
   <script defer src="art.js"></script>
   <script defer src="gear-art.js"></script>
   <script defer src="interface.js"></script>
-  <script defer src="app.js?v=blessings"></script>
+  <script defer src="guide-catalog.js"></script>
+  <script defer src="guide-panels.js"></script>
+  <script defer src="guide-gear.js"></script>
+  <script defer src="guide-reader.js"></script>
+  <script defer src="app.js?v=guidebook"></script>
 </head>
 <body>
   <a class="skip" href="#main-content">跳至主要内容</a>
@@ -57,12 +65,12 @@
   <dialog id="help" aria-labelledby="help-title">
     <div class="modal-head"><h2 id="help-title">使用指南</h2><button type="button" class="icon-button" id="close-help" aria-label="关闭">×</button></div>
     <ol class="help-list">
-      <li><strong>录入当前队伍</strong><p>在「当前编队」点编辑以更换首发，再点空位加入已有队友。首发可以从 13 位魔物中选择。</p></li>
-      <li><strong>查看下一步选择</strong><p>在「本局下一步」切换首发路线，点队员记录已学技能、强化和装备，再填入剩余材料。招募、技能和合成建议会随之更新。堕落勇者可在独立召唤栏选择。</p></li>
-      <li><strong>选择魔神祝福</strong><p>打开「魔神祝福」查看当前队伍的首选、备选和取舍原因。按本次遇到的魔神筛选，记录已取祝福后即可看出哪些选择会替换现有栏位。点「原创攻略」可预览另一种开局。</p></li>
+      <li><strong>从五人阵容挑路线</strong><p>在「阵容攻略」按首发筛选，比较各队的头像、起手和核心选择。点整张图卡展开总览。</p></li>
+      <li><strong>查技能、装备与魔神</strong><p>在同一张图卡上切换分页。角色技能页用星标提示强化选项，装备页列出每位队员的合成材料，魔神页注明祝福顺位与适用条件。</p></li>
+      <li><strong>查看队员分工</strong><p>点角色档案中的头像查看该路线的队内作用、核心技能与核心装备。手机上可点分页旁的「角色档案」。复制浏览器地址即可分享当前攻略分页。</p></li>
       <li><strong>遇到事件时查选项</strong><p>进入「事件图鉴」，输入事件名、装备或奖励。展开条目即可查看代价、角色条件、随机结果和资料出处。</p></li>
     </ol>
-    <p class="help-note">本局记录保存在此浏览器。分享链接包含队伍、路线及已填入的本局记录。</p>
+    <p class="help-note">想按已经拿到的队员、装备和材料匹配下一步，可从作战室进入「按我的编队匹配」。本局记录保存在此浏览器。</p>
   </dialog>
 </body>
 </html>

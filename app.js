@@ -5,8 +5,8 @@
   const events = window.DS_EVENTS || [];
   const builds = window.DS_BUILDS || [];
   const byId = new Map(heroes.map(hero => [hero.id, hero]));
-  const views = ['planner', 'events', 'library', 'sources'];
-  const names = { planner: '配队作战室', events: '随机事件', library: '角色图鉴', sources: '资料来源' };
+  const views = ['planner', 'run', 'events', 'library', 'sources'];
+  const names = { planner: '配队作战室', run: '本局配队', events: '随机事件', library: '角色图鉴', sources: '资料来源' };
   const storageKey = 'dungeon-squad-planner.v1';
   const slotLimit = 5;
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -61,13 +61,14 @@
   const defaultTeam = defaultHero ? [defaultHero.id] : [];
   const state = {
     team: saved?.version === 1 && Array.isArray(saved.team) ? loadTeam(saved.team) : defaultTeam,
-    focus: null, tab: 'skills', view: 'planner', route: null, detailRoute: null, allRoutes: false, originalsOnly:false,
+    focus: null, tab: 'skills', view: 'planner',
     eventText: '', area: '', libraryText: '', libraryHero: null, pickerIndex: 0, previousTeam: null
   };
   state.focus = state.team.find(Boolean) || defaultHero?.id;
   state.libraryHero = state.focus;
   state.run = window.DS_RUN.normalize(saved?.version === 1 ? saved.run : null,state.team);
   let runViews;
+  let reader;
   let app;
   let modal;
   let modalInvoker;
@@ -86,8 +87,9 @@
     timer = setTimeout(() => { toast.classList.remove('is-visible'); toast.textContent = ''; }, 3000);
   }
   function intro(key, title, description, action = '') {
-    const party = state.view === 'planner'
-      ? '<div class="banner-party live-party" aria-hidden="true" data-count="'+state.team.filter(Boolean).length+'">'+state.team.filter(Boolean).map(id=>'<span data-banner-hero="'+esc(id)+'">'+portrait(id,false,true)+'</span>').join('')+'</div>'
+    const members = (state.view === 'planner' && reader.active()?.team || state.team).filter(Boolean);
+    const party = state.view === 'planner' || state.view === 'run'
+      ? '<div class="banner-party live-party" aria-hidden="true" data-count="'+members.length+'">'+members.map(id=>'<span data-banner-hero="'+esc(id)+'">'+portrait(id,false,true)+'</span>').join('')+'</div>'
       : document.getElementById('banner-party')?.innerHTML || '';
     return '<header class="page-intro"><div class="intro-copy"><div class="eyebrow"><span class="eyebrow-line"></span>' + key + '</div><h1>' + title + '</h1><p>' + description + '</p></div>' + (action ? '<div class="intro-meta">' + action + '</div>' : '') + party + '</header>';
   }
@@ -122,39 +124,6 @@
       return 0;
     });
   }
-  function routeWhy(hit) {
-    const lines = [];
-    if (hit.kept.length) lines.push('已就位：' + hit.kept.map(heroName).join('、'));
-    if (hit.leadMismatch) lines.push('此路线指定 ' + heroName(hit.route.lead) + ' 首发');
-    if (hit.overflow) {
-      const spaces = slotLimit - state.team.filter(Boolean).length;
-      if (spaces && !hit.leadMismatch) lines.push('可从 ' + hit.missing.map(heroName).join('、') + ' 中选择 ' + spaces + ' 人');
-      lines.push('复原整队需调整 ' + hit.outside.map(heroName).join('、'));
-    }
-    else if (hit.missing.length && !hit.leadMismatch) lines.push('可补入 ' + hit.missing.map(heroName).join('、'));
-    else if (!hit.missing.length && hit.fits) lines.push('成员已齐');
-    return lines.join(' · ');
-  }
-  function routeCard(hit, opened) {
-    const { route, team, fits, kept, missing } = hit;
-    const [tone, symbol] = elementType(route.element);
-    const badge = !fits ? '需调整' : missing.length === 0 ? '成员已齐' : kept.length ? '可补全' : '可组建';
-    const members = team.map(id => {
-      const h = byId.get(id);
-      return '<button type="button" class="route-member ' + (state.team.includes(id) ? 'in-team ' : '') + (id === state.focus ? 'is-selected' : '') + '" data-inspect="' + esc(id) + '" aria-label="查看' + esc(h.name) + '技能及装备">' + portrait(id, true) + '<span>' + esc(h.name) + '</span>' + (state.team.includes(id) ? icon('check') : '') + '</button>';
-    }).join('');
-    const forHero = route.notes?.[state.focus] ? state.focus : (route.lead || team[0]);
-    const note = route.notes?.[forHero];
-    const context = [route.version, route.formation].filter(Boolean).map(esc).join(' · ');
-    const routeImage = icon(symbol) || portrait(route.lead || team[0], true);
-    return '<details class="route-card tone-' + tone + (fits ? ' is-compatible' : ' is-reference') + '" data-route="' + esc(route.id) + '"' + (opened ? ' open' : '') + '><summary><span class="route-symbol">' + routeImage + '</span><span class="route-copy"><h3>' + esc(route.name) + '</h3><span class="route-kind">' + esc(route.element || '综合') + ' <span>·</span> ' + kept.length + ' / ' + team.length + ' 人已就位</span></span><span class="route-badge">' + (fits ? icon('check') : '') + badge + '</span>' + icon('down', 'chevron') + '</summary><div class="route-body">' +
-      (context ? '<p class="route-context">' + context + '</p>' : '') + '<p class="route-description">' + esc(route.summary) +
-      '</p><div class="route-members">' + members + '</div><p class="route-reason">' + esc(routeWhy(hit)) + '</p>' +
-      (note ? '<p class="route-note" aria-live="polite"><b>' + esc(heroName(forHero)) + '</b> ' + esc(note) + '</p>' : '') +
-      runViews.gods.routeSummary(route) +
-      (route.original ? '<a class="text-button original-preview" href="#planner?'+esc(new URLSearchParams({team:route.lead,route:route.id}).toString())+'">从首发预览这篇攻略 →</a>' : '')+
-      '<div class="route-actions"><div class="source-links">' + sourceLinks(route.sources) + '</div><button type="button" class="apply-button" data-apply="' + esc(route.id) + '"' + (!fits || !missing.length ? ' disabled' : '') + '>' + (fits && missing.length ? icon('plus') + '补全队伍' : fits ? '队伍已齐' : '需要调整编队') + '</button></div></div></details>';
-  }
   function mixedPlan(matches) {
     const lead = state.team[0];
     if (!lead || matches.some(hit => hit.fits)) return '';
@@ -171,50 +140,43 @@
       const advice = (inTemplate && route.notes?.[id]) || hero.summary;
       const role = (recruit ? '补位' : inTemplate ? '模板成员' : '混搭成员') + ' · ' + hero.role;
       return '<article class="mixed-member"><div class="route-members"><button class="route-member" type="button" data-inspect="' + esc(id) + '" aria-label="查看' + esc(hero.name) + '技能">' + portrait(id, true) + '<strong>' + esc(hero.name) + '</strong></button><span class="route-context">' + esc(role) + '</span></div>' +
-        '<p class="route-note">' + esc(advice) + '</p><div class="route-members"><button class="text-button" type="button" data-inspect="' + esc(id) + '" data-guide-tab="skills">技能建议</button><button class="text-button" type="button" data-inspect="' + esc(id) + '" data-guide-tab="gear">装备建议</button>' +
+        '<p class="route-note">' + esc(advice) + '</p><div class="route-members">' + (inTemplate ? '<a class="text-button" href="'+esc(reader.guideURL(route,'skills',id))+'">技能建议</a><a class="text-button" href="'+esc(reader.guideURL(route,'gear',id))+'">装备建议</a>' : '') +
         (recruit ? '<button class="apply-button" type="button" data-add="' + esc(id) + '">' + icon('plus') + '加入编队</button>' : '') + '</div></article>';
     }
     const recruits = candidates.length ? '<p class="route-description">可用 ' + spaces + ' 个空位。以下按参考队伍的成员顺序列出，招到谁就先加入谁。</p>' + candidates.map(id => memberRow(id, true)).join('') : '';
     const roles = '<details class="mixed-roles"' + (spaces ? '' : ' open') + '><summary class="route-context">当前 ' + current.length + ' 位成员的分工与培养</summary>' + current.map(id => memberRow(id, false)).join('') + '</details>';
     return '<details open class="route-card is-compatible mixed-card" data-mixed-ref="' + esc(route.id) + '"><summary><span class="route-symbol">' + portrait(lead, true) + '</span><span class="route-copy"><h3>' + (spaces ? '当前队伍 · 补位建议' : '当前队伍 · 培养建议') + '</h3><span class="route-kind">保留现有 ' + current.length + ' 位成员</span></span><span class="route-badge">混搭建议</span>' + icon('down', 'chevron') + '</summary><div class="route-body"><p class="route-context">编辑建议 · 参考「' + esc(route.name) + '」 · ' + esc(route.version) + '</p><p class="route-description">首发相同，已有 ' + kept.length + ' 位成员与参考队伍重合。混搭效果取决于实际获得的技能和队友。</p>' + recruits + roles + '<div class="source-links">' + sourceLinks(route.sources) + '</div></div></details>';
   }
-  function routesPanel() {
-    const matches = orderedRoutes().filter(h=>!state.originalsOnly || h.route.original);
-    const chosen=matches.findIndex(hit=>hit.route.id===state.run.plan);
-    if (chosen>0) matches.unshift(...matches.splice(chosen,1));
-    const mixed = state.originalsOnly ? '' : mixedPlan(matches);
-    const displayed = state.allRoutes || state.originalsOnly ? matches : matches.slice(0, 3);
-    const selected = state.route === null && !mixed ? displayed[0]?.route.id : state.route;
-    return '<section class="panel routes-panel" id="route-list-panel">' + heading('route', state.originalsOnly?'原创攻略':'推荐路线', '<span class="route-count">' + matches.length + ' 条路线</span><button type="button" class="text-button" data-route-filter aria-pressed="'+state.originalsOnly+'">'+(state.originalsOnly?'全部路线':'只看原创')+'</button>') +
-      (state.originalsOnly?'<p class="original-intro">按 B402 技能机制设计。展开可看全队分工、开局和魔神选择；用首发预览可试填这局拿到的队友。</p>':'')+'<div class="route-list">' + mixed + displayed.map(r => routeCard(r, r.route.id === selected)).join('') + '</div>' + (!state.originalsOnly && matches.length > 3 ? '<button class="more-routes" type="button" data-more>' + (state.allRoutes ? '收起路线' : '展开其余 ' + (matches.length - 3) + ' 条路线') + icon('down') + '</button>' : '') + '</section>';
-  }
   function dossier(id, mode) {
     const hero = byId.get(id);
     if (!hero) return '<aside class="panel intel-panel">' + heading('profile', '角色档案') + '<p class="empty-state">选择角色后查看技能与装备。</p></aside>';
-    const index = state.team.indexOf(id);
-    let controls = '';
-    if (mode === 'planner' && index >= 0) controls = '<button type="button" class="text-button" data-pick="' + index + '">' + icon('edit') + '更换</button>';
-    else if (mode === 'planner' && ((!state.team[0] && canLead(id)) || (state.team.length > 0 && state.team.length < slotLimit))) controls = '<button type="button" class="text-button" data-add="' + esc(id) + '">' + icon('plus') + '加入编队</button>';
+    if (mode === 'run') {
+      const route = runViews.context().route;
+      if (route?.team.includes(id)) return '<aside class="panel intel-panel" id="dossier">'+heading('profile','角色档案')+reader.profile(route,id,false)+'</aside>';
+      return '<aside class="panel intel-panel" id="dossier">'+heading('profile','角色档案')+'<div class="intel-content"><h3>'+esc(hero.name)+'</h3><p class="intel-summary">'+esc(hero.summary)+'</p></div></aside>';
+    }
     const items = (state.tab === 'skills' ? hero.skills : hero.gear) || [];
-    const selected = mode === 'planner' && (builds.find(b => b.id === state.detailRoute) || runViews.context().route);
-    const note = selected?.notes?.[id];
-    const advice = note ? '<b>' + esc(selected.name) + ' · </b>' + esc(note) : esc(hero.summary);
     const [tone] = elementType(hero.element);
-    return '<aside class="panel intel-panel tone-' + tone + '" id="dossier">' + heading('profile', '角色档案', controls) +
-      '<div class="hero-portrait">' + portrait(hero.id, false, true) + '<div class="portrait-caption"><span class="portrait-en">' + esc(hero.en) + '</span><h3>' + esc(hero.name) + '</h3><div class="hero-tags">' + marks(hero.element) + marks(hero.role) + '</div></div></div><div class="intel-content"><p class="intel-summary">' + advice + '</p>' +
+    return '<aside class="panel intel-panel tone-' + tone + '" id="dossier">' + heading('profile', '角色档案') +
+      '<div class="hero-portrait">' + portrait(hero.id, false, true) + '<div class="portrait-caption"><span class="portrait-en">' + esc(hero.en) + '</span><h3>' + esc(hero.name) + '</h3><div class="hero-tags">' + marks(hero.element) + marks(hero.role) + '</div></div></div><div class="intel-content"><p class="intel-summary">' + esc(hero.summary) + '</p>' +
       '<div class="intel-tabs" role="group" aria-label="攻略分类">' + [['skills', 'skill', '技能'], ['traits', 'book', '强化'], ['gear', 'gear', '装备']].map(([key, image, label]) => '<button type="button" data-tab="' + key + '" aria-pressed="' + (state.tab === key) + '" class="' + (state.tab === key ? 'is-active' : '') + '">' + icon(image) + label + '</button>').join('') + '</div>' +
-      (index>=0 && mode==='planner' ? '<button class="text-button record-link" data-record="'+esc(id)+'">编辑本局记录</button>' : '')+
-      '<div class="intel-list">' + runViews.routeTargets(id,selected,state.tab) + (state.tab==='traits' ? runViews.traits(id,selected) : items.map((item, i) => {
+      '<div class="intel-list">' + (state.tab==='traits' ? runViews.traits(id,null) : items.map((item, i) => {
         const image = state.tab === 'gear' ? window.DS_GEAR_ART?.[item.name] : window.DS_SKILL_ART?.[item.name];
         const mark = image ? '<img src="' + esc(image) + '" alt="">' : String(i + 1).padStart(2, '0');
         return '<article class="intel-item"><span class="item-mark">' + mark + '</span><div><h4>' + esc(item.name) + '</h4><p>' + esc(item.detail) + '</p></div></article>';
       }).join('')) + '</div><div class="source-links intel-sources">' + sourceLinks(hero.sources) + '</div></div></aside>';
   }
   function planner() {
-    const share = '<button type="button" class="share-button" data-share>' + icon('share') + '分享编队</button>';
+    return intro('SQUAD PLANNER', names.planner, '查看五人阵容，按路线规划技能、装备和魔神祝福。',
+      '<a class="share-button" href="#run">按我的编队匹配 →</a>') + reader.layout();
+  }
+  function runPage() {
+    const route = runViews.context().route;
+    const guide = route ? '<a class="apply-button" href="'+esc(reader.guideURL(route))+'">查看「'+esc(route.name)+'」完整攻略 →</a>' : '';
     const preview = state.previousTeam ? '<div class="panel shared-preview"><span>正在预览分享编队</span><button class="text-button" type="button" data-adopt>存为我的编队</button><button class="text-button" type="button" data-restore>返回我的编队</button></div>' : '';
-    const actions='<button type="button" class="text-button originals-link" data-originals>原创攻略</button>'+share;
-    return intro('SQUAD PLANNER', names.planner, '根据本局的队友、技能和装备，决定下一步。', actions) + preview + '<div class="workspace"><div class="planner-main">' + teamSlots() + runViews.panel() + runViews.gods.panel() + runViews.summonPanel() + routesPanel() + '</div>' + dossier(state.focus, 'planner') + '</div>';
+    return intro('SQUAD PLANNER', names.run, '选择已有队员，比较相同首发的路线。', '<button type="button" class="share-button" data-share>分享编队</button>') + preview +
+      '<div class="workspace"><div class="planner-main">' + teamSlots() + (guide ? '<div class="run-guide-link">'+guide+'</div>' : '') +
+      mixedPlan(orderedRoutes()) + runViews.panel() + runViews.gods.panel() + runViews.summonPanel() + '</div>' + dossier(state.focus,'run') + '</div>';
   }
   const basics = [
     { name: 'Dungeon Squad · Google Play', url: 'https://play.google.com/store/apps/details?id=com.GameCoaster.DungeonSquad', label: '开发者与游戏介绍' },
@@ -244,7 +206,8 @@
     (window.DS_SUMMONS || []).forEach(s=>s.sources?.forEach(ref=>add(ref,'堕落勇者')));
     window.DS_SUMMON_RULES?.sources?.forEach(s=>add(s,'召唤栏规则'));
     events.forEach(e => e.sources?.forEach(s => add(s, '事件选项')));
-    const method = '<section class="panel reference-panel">' + heading('route', '路线如何匹配') +
+    const method = '<section class="panel reference-panel">' + heading('route', '攻略与路线匹配依据') +
+      '<p class="method-note">阵容图卡按照各自来源标注版本。技能、装备与魔神分页以完整五人阵容为前提，星标区分玩家攻略的选法和依据技能机制推演的选法。引用其他队伍的大师选择时会注明参照路线。</p>'+
       '<p class="method-note">自动匹配先检查首发、五人上限和队友重合数，再比较已学技能、强化、大师与装备。招募优先提示能用现有材料配装的缺席队友，其次参考模板成员顺序。技能建议会检查技能位和前置条件，合成优先提示材料齐全的方案。排序属于工具建议，原帖的版本和适用场景列在各路线中。</p>' +
       '<p class="method-note">原创攻略依据角色技能、祝福栏位与触发条件推演，尚未在游戏内实测。魔神建议优先显示本局已有队员与技能可利用的祝福，标出同栏替换和尚缺的前置。玩家实战点名的选项有单独出处。已取的路线目标祝福也计入自动匹配。</p>'+
       '<p class="method-note">Dungeon Squad 的角色图像及游戏图标权利归 GameCoaster 所有。界面的分类图标仅用于导航；技能与装备以各条目的名称为准。</p></section>';
@@ -278,9 +241,9 @@
   function render() {
     const before = document.activeElement;
     const restore = before && app.contains(before) ? [...before.attributes].find(a => a.name.startsWith('data-')) : null;
-    const html=({ planner, events: eventPage, library, sources: sourcePage })[state.view]();
+    const html=({ planner, run: runPage, events: eventPage, library, sources: sourcePage })[state.view]();
     const previousParty=app.querySelector('.live-party');
-    if (state.view==='planner' && previousParty) {
+    if ((state.view==='planner' || state.view==='run') && previousParty && app.querySelector('.page-intro h1')?.textContent===names[state.view]) {
       const draft=document.createElement('template');
       draft.innerHTML=html;
       const nextParty=draft.content.querySelector('.live-party');
@@ -300,8 +263,9 @@
       draft.content.querySelector('.page-intro').remove();
       app.append(draft.content);
     } else app.innerHTML=html;
+    if (state.view==='planner') reader.focusMemberSection();
     document.querySelectorAll('[data-view]').forEach(el => {
-      const active = el.dataset.view === state.view;
+      const active = el.dataset.view === (state.view === 'run' ? 'planner' : state.view);
       el.classList.toggle('is-active', active);
       el.classList.toggle('active', active);
       if (active) el.setAttribute('aria-current', 'page');
@@ -313,28 +277,29 @@
   function fromHash() {
     const [path, query] = location.hash.slice(1).split('?');
     state.view = views.includes(path) ? path : 'planner';
-    const shared = state.view === 'planner' && new URLSearchParams(query).get('team');
+    const params = new URLSearchParams(query);
+    // Legacy team-only and run links open the optional run assistant. Route previews open the guide.
+    if (state.view === 'planner' && params.get('team') && (!params.get('route') || params.has('run'))) state.view='run';
+    if (state.view === 'planner') reader.read(params);
+    const shared = state.view === 'run' && params.get('team');
+    if (!shared && state.previousTeam) {
+      state.team=state.previousTeam; state.run=state.previousRun;
+      state.previousTeam=null; state.previousRun=null; state.focus=state.team.find(Boolean);
+    }
     if (shared) {
       const ids = loadTeam(shared.split(','));
       if (ids.length) {
         if (!state.previousTeam) {state.previousTeam = [...state.team];state.previousRun=state.run;}
         state.team = ids;
-        const params=new URLSearchParams(query);
         let incoming={plan:params.get('route')};
         if (params.has('run')) try {incoming=JSON.parse(params.get('run'));} catch { /* Keep the route preview. */ }
         state.run=window.DS_RUN.unpack(incoming,ids);
-        state.originalsOnly=false;
-        state.detailRoute=null;
         state.focus = ids.find(Boolean) || defaultHero?.id;
-        state.route = null;
       }
     }
   }
   function resetRoute() {
     state.run=window.DS_RUN.normalize(state.run,state.team);
-    state.route = null;
-    state.detailRoute = null;
-    state.allRoutes = false;
     save();
   }
   function showModal(markup, focusSelector) {
@@ -369,27 +334,11 @@
     primary?.focus({ preventScroll: true });
     announce(message + (durable ? '' : '；本次更改仅在当前页面有效'));
   }
-  function applyRoute(id) {
-    const route = builds.find(b => b.id === id);
-    if (!route) return;
-    const match = scoreRoute(route);
-    if (!match.fits || !match.missing.length) return;
-    const additions = [...match.missing];
-    const combined = [...state.team.filter(Boolean), ...additions];
-    if (!state.team[0] && combined.includes(route.lead)) combined.unshift(...combined.splice(combined.indexOf(route.lead), 1));
-    state.team = arrangeTeam(combined);
-    state.run.plan = id;
-    state.focus = state.team.includes(state.focus) ? state.focus : state.team[0];
-    resetRoute();
-    state.route = id;
-    render();
-    announce('已补入' + additions.map(heroName).join('、') + (durable ? '' : '；本次更改仅在当前页面有效'));
-  }
   async function share() {
     if (!state.team.length) { announce('先选择一位首发角色即可分享'); return; }
     const url = new URL(location.href);
     const data = new URLSearchParams({team:state.team.join(','),run:JSON.stringify(window.DS_RUN.pack(state.run,state.team))});
-    url.hash = 'planner?' + data.toString();
+    url.hash = 'run?' + data.toString();
     if (url.protocol === 'file:') {
       showModal(modalHeader('分享编队') + '<p>可复制队伍名单。部署到 GitHub Pages 后即可分享带编队的网页链接。</p><input class="share-url" aria-label="队伍名单" readonly value="' + esc(state.team.filter(Boolean).map(heroName).join('、')) + '">', 'input');
       modal.querySelector('input').select();
@@ -401,10 +350,10 @@
       modal.querySelector('input').select();
     }
   }
-  function inspect(id, mode, routeId, tab) {
+  function inspect(id, mode, tab) {
     if (!byId.has(id)) return;
     if (mode === 'library') state.libraryHero = id;
-    else { state.focus = id; state.detailRoute = routeId || null; }
+    else state.focus = id;
     state.tab = tab === 'gear' ? 'gear' : 'skills';
     render();
     const panel = document.getElementById('dossier');
@@ -414,21 +363,11 @@
     const button = event.target.closest('button,a[data-view]');
     if (!button || button.disabled) return;
     const d = button.dataset;
+    if (state.view==='planner' && reader.click(button)) return;
     if (runViews.click(d)) return;
-    if ('originals' in d || 'routeFilter' in d) {
-      state.originalsOnly='originals' in d || !state.originalsOnly;
-      state.route=null;state.allRoutes=false;
-      render();
-      if ('originals' in d) {
-        const section=document.getElementById('route-list-panel');
-        section.querySelector('[data-route-filter]').focus({preventScroll:true});
-        section.scrollIntoView({block:'start',behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-      }
-      return;
-    }
     if (d.view && views.includes(d.view)) {
       event.preventDefault();
-      if (state.view !== d.view) location.hash = d.view;
+      if (state.view !== d.view || (d.view==='planner' && location.hash!=='#planner')) location.hash = d.view;
       return;
     }
     if ('pick' in d || 'edit' in d) { openPicker('pick' in d ? Number(d.pick) : 0); return; }
@@ -452,7 +391,7 @@
       commitPicker(id, '已将' + heroName(id) + '设为首发');
       return;
     }
-    if (d.inspect) { inspect(d.inspect, 'planner', button.closest('[data-route]')?.dataset.route || button.closest('[data-mixed-ref]')?.dataset.mixedRef, d.guideTab); return; }
+    if (d.inspect) { inspect(d.inspect, 'run', d.guideTab); return; }
     if (d.add && byId.has(d.add) && !state.team.includes(d.add)) {
       if (!state.team[0] && canLead(d.add)) state.team[0] = d.add;
       else if (state.team.length > 0 && state.team.length < slotLimit) state.team.push(d.add);
@@ -462,15 +401,13 @@
     }
     if (d.hero) { inspect(d.hero, 'library'); return; }
     if (['skills','traits','gear'].includes(d.tab)) { state.tab = d.tab; render(); return; }
-    if ('apply' in d) { applyRoute(d.apply); return; }
-    if ('more' in d) { state.allRoutes = !state.allRoutes; render(); return; }
     if ('share' in d) { void share(); return; }
     if (state.previousTeam && ('adopt' in d || 'restore' in d)) {
       if ('restore' in d) {state.team = state.previousTeam;state.run=state.previousRun;}
       state.previousRun=null;
       state.previousTeam = null;
       state.focus = state.team.find(Boolean) || defaultHero?.id;
-      history.replaceState(null, '', '#planner');
+      history.replaceState(null, '', '#run');
       resetRoute();
       render();
       announce('adopt' in d ? (durable ? '已保存分享编队' : '浏览器无法保存，请复制编队链接') : '已返回我的编队');
@@ -490,7 +427,8 @@
     toast.setAttribute('aria-live', 'polite');
     document.body.append(modal, toast);
     runViews=window.DS_runViews({state,esc,heading,sourceLinks,heroName,portrait,orderedRoutes,showModal,modalHeader,save,render,modal,announce});
-    document.addEventListener('change', e=>runViews.change(e.target));
+    reader=window.DS_guideReader({esc,heading,portrait,byId,showModal,modalHeader,modal,render});
+    document.addEventListener('change', e=>{ if (state.view==='run') runViews.change(e.target); });
     modal.addEventListener('click', e => {
       if (e.target !== modal) return;
       const b = modal.getBoundingClientRect();
@@ -499,14 +437,13 @@
     modal.addEventListener('close', () => { if (modalInvoker?.isConnected) modalInvoker.focus({ preventScroll: true }); });
     fromHash();
     render();
+    if (state.view==='planner') reader.scrollToCard();
     document.addEventListener('click', click);
     app.addEventListener('click', e => {
-      const summary = e.target.closest('details.route-card[data-route] > summary');
-      if (!summary) return;
-      const card = summary.parentElement;
-      state.route = card.open ? '' : card.dataset.route;
-      if (!card.open) app.querySelectorAll('details.route-card[data-route][open]').forEach(other => { if (other !== card) other.open = false; });
+      const summary = e.target.closest('details[data-skill-hero] > summary,details[data-gear-hero] > summary');
+      if (summary && state.view === 'planner') reader.selectHero(summary.parentElement.dataset.skillHero || summary.parentElement.dataset.gearHero);
     });
+    app.addEventListener('keydown', reader.keydown);
     app.addEventListener('input', e => {
       if (e.target.dataset.search === 'events') {
         state.eventText = e.target.value;
@@ -517,6 +454,7 @@
       }
     });
     app.addEventListener('change', e => {
+      if (e.target.hasAttribute('data-guide-lead')) { reader.filterLead(e.target.value); return; }
       if (!e.target.hasAttribute('data-area')) return;
       state.area = e.target.value;
       document.getElementById('event-results').innerHTML = eventResults();
@@ -526,7 +464,8 @@
       if (name && !views.includes(name)) return;
       fromHash();
       render();
-      window.scrollTo({ top: 0, behavior: 'instant' });
+      if (state.view==='planner' && reader.active()) reader.scrollToCard();
+      else window.scrollTo({ top: 0, behavior: 'instant' });
     });
     window.matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', render);
   }

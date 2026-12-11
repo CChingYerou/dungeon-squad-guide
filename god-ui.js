@@ -80,12 +80,6 @@
         (rest.length?'<details class="run-fold god-alternatives"><summary>其余 '+rest.length+' 项选择与优先条件</summary><div class="god-other-picks">'+rest.map(x=>row(x,false)).join('')+'</div></details>':'')+
         '<details class="run-fold"><summary>开局、成型与祝福栏规则</summary>'+strategy(route)+'<p class="run-hint">'+esc(data.rules)+'</p><p class="run-hint">「玩家记录」表示作者采用或点名过该栏位。此处的优先顺序根据本局记录推算。</p><div class="source-links">'+sourceLinks(data.sources)+'</div></details></div></section>';
     }
-    function routeSummary(route) {
-      const plan=window.DS_GOD_ROUTES[route.id];
-      if (!plan) return '';
-      const names=plan.picks.map(p=>data.blessings[p.id]).filter(Boolean).map(label);
-      return strategy(route)+'<p class="route-context"><b>魔神目标</b>　'+esc(names.join('、'))+'</p>';
-    }
     function quick(route) {
       const first=R.godAdvice(route,state.run)[0];
       if (!first) return '';
@@ -120,6 +114,6 @@
       } else return false;
       return true;
     }
-    return {panel,quick,routeSummary,click,change};
+    return {panel,quick,click,change};
   };
 })();
